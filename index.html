@@ -3,29 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="Solitaire ve stylu Windows XP" />
-    <link rel="icon" type="image/svg+xml" href="/src/assets/icon.svg" />
+    <meta name="description" content="Solitaire a Hledání min ve stylu Windows XP" />
+    <link rel="icon" type="image/svg+xml" href="/src/assets/solitaire.svg" />
     <title>Solitaire</title>
   </head>
   <body>
-    <button type="button" id="desktop-icon">
-      <img src="/src/assets/icon.svg" alt="" width="40" height="40" />
-      <span>Solitaire</span>
-    </button>
-
-    <main id="window" aria-label="Solitaire">
-      <header id="title-bar">
-        <img src="/src/assets/icon.svg" alt="" width="16" height="16" />
-        <h1>Solitaire</h1>
-        <button type="button" id="btn-min" class="caption-button min" aria-label="Minimalizovat" title="Minimalizovat"></button>
-        <button type="button" id="btn-max" class="caption-button max"></button>
-        <button type="button" id="btn-close" class="caption-button close" aria-label="Zavřít" title="Zavřít"></button>
-      </header>
-      <nav id="menu-bar" role="menubar" aria-label="Hlavní nabídka"></nav>
-      <div id="felt-holder"><canvas id="felt" aria-label="Herní plocha"></canvas></div>
-      <footer id="status-bar"><span id="status-text"></span></footer>
-    </main>
-
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

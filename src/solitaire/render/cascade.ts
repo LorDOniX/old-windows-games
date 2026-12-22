@@ -1,6 +1,7 @@
-import { Mesh, PlaneGeometry, Scene, type MeshBasicMaterial } from 'three';
+import { Mesh, Scene, type MeshBasicMaterial, type PlaneGeometry } from 'three';
+import { flatMaterial, unitPlane } from '../../ui/sprites';
 import { suitIndex, type CardId } from '../game/cards';
-import { flatMaterial, type Board } from './board';
+import type { Board } from './board';
 import { CARD_H, CARD_W } from './metrics';
 
 const STEP_MS = 1000 / 120;
@@ -29,7 +30,7 @@ export class Cascade {
   private onEnd: (() => void) | null = null;
 
   constructor(private readonly board: Board) {
-    this.mesh = new Mesh(new PlaneGeometry(1, 1), flatMaterial(board.textures.faces[0]!));
+    this.mesh = new Mesh(unitPlane, flatMaterial(board.textures.faces[0]!));
     this.scene.add(this.mesh);
   }
 

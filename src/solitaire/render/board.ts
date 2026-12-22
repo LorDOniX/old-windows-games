@@ -1,15 +1,13 @@
 import {
   Color,
-  FrontSide,
   Group,
   Mesh,
-  MeshBasicMaterial,
+  type MeshBasicMaterial,
   OrthographicCamera,
-  PlaneGeometry,
   Scene,
   WebGLRenderer,
-  type Texture,
 } from 'three';
+import { flatMaterial, unitPlane } from '../../ui/sprites';
 import type { CardId } from '../game/cards';
 import type { Klondike, PileRef } from '../game/klondike';
 import { CARD_H, CARD_W, MIN_FELT_H, MIN_FELT_W } from './metrics';
@@ -53,18 +51,6 @@ const FAN_UP = 15;
 const WASTE_FAN: Point = { x: 14, y: 1 };
 const MOVE_MS = 130;
 const RAISED = 1000;
-
-const unitPlane = new PlaneGeometry(1, 1);
-
-export function flatMaterial(map: Texture): MeshBasicMaterial {
-  return new MeshBasicMaterial({
-    map,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    side: FrontSide,
-  });
-}
 
 /** Karta je skutečný dvoustranný 3D objekt: líc, rub a otáčení kolem svislé osy. */
 class CardView {

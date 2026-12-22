@@ -1,6 +1,6 @@
-import type { CardId } from '../game/cards';
-import type { Klondike, PileRef } from '../game/klondike';
-import type { Board, Hit, Point } from '../render/board';
+import type { CardId } from './game/cards';
+import type { Klondike, PileRef } from './game/klondike';
+import type { Board, Hit, Point } from './render/board';
 
 export interface TableActions {
   /** Vrací hru, se kterou se dá hrát, nebo null, když hra čeká (animace, konec hry). */

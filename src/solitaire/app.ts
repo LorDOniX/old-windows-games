@@ -1,24 +1,31 @@
+import icon from '../assets/solitaire.svg';
+import { formatTime } from '../ui/bestTimes';
+import { dialogOpen } from '../ui/dialog';
+import { el } from '../ui/dom';
+import { buildMenuBar } from '../ui/menu';
+import { Stopwatch } from '../ui/stopwatch';
+import { XpWindow } from '../ui/window';
+import { askCardBack, askDealAgain, askOptions, showHelp } from './dialogs';
 import { shuffledDeck, type CardId } from './game/cards';
 import { Klondike, dealState, type KlondikeState } from './game/klondike';
 import { SCORE } from './game/scoring';
+import { setupPointer } from './pointer';
 import { Board } from './render/board';
-import { Cascade, fullFoundations } from './render/cascade';
 import { loadCourtImages } from './render/cardFaces';
+import { Cascade, fullFoundations } from './render/cascade';
+import { DEFAULT_FELT_H, DEFAULT_FELT_W } from './render/metrics';
 import { CardTextures } from './render/textures';
-import { formatTime, loadSettings, recordTime, saveSettings } from './settings';
-import { askCardBack, askDealAgain, askOptions, dialogOpen, showBestTimes, showHelp } from './ui/dialogs';
-import { byId } from './ui/dom';
-import { buildMenuBar } from './ui/menu';
-import { setupPointer } from './ui/pointer';
-import { Stopwatch } from './ui/stopwatch';
-import { setupWindow } from './ui/window';
+import { bestTimes, loadSettings, saveSettings } from './settings';
 
 type Phase = 'playing' | 'celebrating' | 'demo' | 'over';
 
 const DEAL_STAGGER_MS = 14;
 const COLLECT_STAGGER_MS = 90;
+/** Titulek, nabídka, stavový řádek a rámeček okna. */
+const CHROME_H = 78;
+const CHROME_W = 8;
 
-export class App {
+export class SolitaireApp {
   private settings = loadSettings();
   private game!: Klondike;
   private phase: Phase = 'playing';
@@ -28,27 +35,40 @@ export class App {
   private penalties = 0;
   private readonly board: Board;
   private readonly cascade: Cascade;
-  private readonly window: { hide(): void };
+  readonly window: XpWindow;
   private readonly pointer: { cancel(): void };
-  private readonly status = byId('status-text');
+  private readonly status = el('span');
 
-  static async create(): Promise<App> {
+  static async create(): Promise<SolitaireApp> {
     const courts = await loadCourtImages();
-    return new App(courts);
+    return new SolitaireApp(courts);
   }
 
   private constructor(courts: Awaited<ReturnType<typeof loadCourtImages>>) {
-    const canvas = byId<HTMLCanvasElement>('felt');
+    const canvas = el('canvas', { className: 'felt' });
+    canvas.setAttribute('aria-label', 'Herní plocha');
+    const holder = el('div', { className: 'felt-holder' }, canvas);
     const board = new Board(canvas, new CardTextures(courts, this.settings.back));
     this.board = board;
     this.board.animated = this.settings.animations;
     this.cascade = new Cascade(board);
 
-    this.window = setupWindow({
-      onMinimize: () => this.updateClock(),
-      onRestore: () => this.updateClock(),
+    const scale = Math.max(
+      1,
+      Math.min((innerWidth * 0.86) / DEFAULT_FELT_W, (innerHeight * 0.86 - CHROME_H) / DEFAULT_FELT_H, 2.4),
+    );
+    this.window = new XpWindow({
+      title: 'Solitaire',
+      icon,
+      size: {
+        width: Math.round(DEFAULT_FELT_W * scale) + CHROME_W,
+        height: Math.round(DEFAULT_FELT_H * scale) + CHROME_H,
+      },
+      content: [holder, el('footer', { className: 'status-bar' }, this.status)],
+      onVisibility: () => this.updateClock(),
       onClose: () => this.deal(),
     });
+    this.window.center();
     this.pointer = setupPointer(canvas, board, {
       game: () => (this.phase === 'playing' && !this.game.isWon ? this.game : null),
       interrupt: () => this.interrupt(),
@@ -62,7 +82,6 @@ export class App {
     this.buildMenus();
     this.bindKeys();
 
-    const holder = canvas.parentElement!;
     const fit = () => board.resize(holder.clientWidth, holder.clientHeight, devicePixelRatio);
     fit();
     new ResizeObserver(fit).observe(holder);
@@ -145,7 +164,7 @@ export class App {
     const seconds = this.clock.seconds;
     const bonus = timed ? this.game.finish(seconds) : 0;
     const { score } = this.game;
-    const place = timed ? recordTime(draw, { seconds, score, date: new Date().toISOString() }) : null;
+    const place = timed ? bestTimes.record(draw, seconds, score) : null;
     this.showStatus();
 
     this.cascade.start(this.game.state.foundations, async () => {
@@ -186,7 +205,7 @@ export class App {
   }
 
   private updateClock(): void {
-    const paused = this.phase !== 'playing' || this.game.isWon || document.hidden || byId('window').hidden;
+    const paused = this.phase !== 'playing' || this.game.isWon || document.hidden || !this.window.visible;
     if (this.started && !paused) this.clock.start();
     else this.clock.pause();
   }
@@ -229,7 +248,7 @@ export class App {
     const calm = (open: () => unknown) => () => {
       if (!this.interrupt()) open();
     };
-    buildMenuBar(byId('menu-bar'), [
+    buildMenuBar(this.window.menuBar, [
       {
         label: 'Hra',
         items: [
@@ -239,7 +258,7 @@ export class App {
           { label: 'Rub karet…', run: calm(() => this.chooseBack()) },
           { label: 'Možnosti…', run: calm(() => this.options()) },
           'separator',
-          { label: 'Nejlepší časy…', run: calm(showBestTimes) },
+          { label: 'Nejlepší časy…', run: calm(() => bestTimes.showDialog()) },
           'separator',
           {
             label: 'Konec',
@@ -262,7 +281,7 @@ export class App {
 
   private bindKeys(): void {
     addEventListener('keydown', (e) => {
-      if (dialogOpen() || byId('window').hidden) return;
+      if (dialogOpen() || !this.window.active) return;
       const mod = e.ctrlKey || e.metaKey;
       if (e.key === 'F2') this.deal();
       else if (this.cascade.running) {

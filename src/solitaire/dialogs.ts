@@ -1,42 +1,9 @@
-import { CARD_BACKS, drawBack } from '../render/cardBacks';
-import { CARD_H, CARD_W } from '../render/metrics';
-import { clearBestTimes, formatTime, loadBestTimes, type BestTime, type Settings } from '../settings';
-import { el } from './dom';
-
-export const dialogOpen = (): boolean => document.querySelector('dialog[open]') !== null;
-
-/** Modální okno. Slib se splní hodnotou stisknutého tlačítka, Esc a křížek vrací ''. */
-function openDialog(
-  title: string,
-  body: Node[],
-  buttons: { label: string; value: string }[],
-  extra: Node[] = [],
-): Promise<string> {
-  const close = el('button', { type: 'button', className: 'caption-button close' });
-  close.setAttribute('aria-label', 'Zavřít');
-  const row = el('div', { className: 'dialog-buttons' }, ...extra);
-  buttons.forEach(({ label, value }, i) => {
-    row.append(el('button', { type: 'submit', className: 'xp-button', value, textContent: label, autofocus: i === 0 }));
-  });
-  const form = el('form', { method: 'dialog' }, el('div', { className: 'dialog-body' }, ...body), row);
-  const heading = el('h2', { textContent: title });
-  const dialog = el('dialog', { className: 'xp-dialog' }, el('header', {}, heading, close), form);
-  dialog.setAttribute('aria-label', title);
-  close.addEventListener('click', () => dialog.close(''));
-  document.body.append(dialog);
-  dialog.showModal();
-  return new Promise((resolve) => {
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      resolve(dialog.returnValue);
-    });
-  });
-}
-
-const OK_CANCEL = [
-  { label: 'OK', value: 'ok' },
-  { label: 'Storno', value: '' },
-];
+import { formatTime } from '../ui/bestTimes';
+import { OK_CANCEL, openDialog } from '../ui/dialog';
+import { el } from '../ui/dom';
+import { CARD_BACKS, drawBack } from './render/cardBacks';
+import { CARD_H, CARD_W } from './render/metrics';
+import type { Settings } from './settings';
 
 export async function askOptions(settings: Settings): Promise<Settings | null> {
   const input = (type: 'radio' | 'checkbox', checked: boolean, name = '') =>
@@ -97,50 +64,6 @@ export async function askCardBack(current: string): Promise<string | null> {
   const answer = await openDialog('Vybrat rub karet', [grid], OK_CANCEL);
   if (answer !== 'ok') return null;
   return grid.querySelector<HTMLInputElement>('input:checked')?.value ?? null;
-}
-
-function timesTable(caption: string, times: readonly BestTime[]): HTMLElement {
-  const body = el('tbody');
-  times.forEach((t, i) => {
-    body.append(
-      el(
-        'tr',
-        {},
-        el('td', { textContent: `${i + 1}.` }),
-        el('td', { textContent: formatTime(t.seconds) }),
-        el('td', { textContent: String(t.score) }),
-        el('td', { textContent: new Date(t.date).toLocaleDateString('cs-CZ') }),
-      ),
-    );
-  });
-  if (times.length === 0) {
-    body.append(el('tr', {}, el('td', { colSpan: 4, className: 'note', textContent: 'Zatím žádná dohraná hra.' })));
-  }
-  const head = el('tr', {}, ...['', 'Čas', 'Skóre', 'Datum'].map((h) => el('th', { textContent: h, scope: 'col' })));
-  return el('table', {}, el('caption', { textContent: caption }), el('thead', {}, head), body);
-}
-
-export async function showBestTimes(): Promise<void> {
-  const holder = el('div', { className: 'columns times' });
-  const render = () => {
-    const times = loadBestTimes();
-    holder.replaceChildren(
-      timesTable('Po jedné kartě', times[1]),
-      timesTable('Po třech kartách', times[3]),
-    );
-  };
-  render();
-  const reset = el('button', { type: 'button', className: 'xp-button', textContent: 'Vynulovat' });
-  let armed = false;
-  reset.addEventListener('click', () => {
-    if (armed) {
-      clearBestTimes();
-      render();
-    }
-    armed = !armed;
-    reset.textContent = armed ? 'Opravdu?' : 'Vynulovat';
-  });
-  await openDialog('Nejlepší časy', [holder], [{ label: 'OK', value: 'ok' }], [reset]);
 }
 
 export interface Result {

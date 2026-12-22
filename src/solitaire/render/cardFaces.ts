@@ -32,7 +32,7 @@ const RANK_PATHS: Record<number, string> = {
 
 const COURT_NAMES: Record<number, string> = { [JACK]: 'jack', [QUEEN]: 'queen', [KING]: 'king' };
 
-const courtUrls = import.meta.glob<string>('../assets/courts/*.svg', {
+const courtUrls = import.meta.glob<string>('./courts/*.svg', {
   eager: true,
   query: '?url',
   import: 'default',

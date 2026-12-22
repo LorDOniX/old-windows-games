@@ -1,12 +1,18 @@
 import './style.css';
-import { App } from './app';
+import solitaireIcon from './assets/solitaire.svg';
+import { setupDesktop } from './ui/desktop';
 
-try {
-  const app = await App.create();
-  // Pro zkoušení z konzole, v produkčním sestavení není.
-  if (import.meta.env.DEV) Object.assign(window, { solitare: app });
-} catch (error) {
-  console.error(error);
-  document.getElementById('status-text')!.textContent =
-    'Hru se nepodařilo spustit. Prohlížeč nejspíš nepodporuje WebGL 2.';
+/** Při vývoji zpřístupní hru z konzole, v produkčním sestavení nedělá nic. */
+function expose<T>(name: string, app: T): T {
+  if (import.meta.env.DEV) Object.assign(window, { [name]: app });
+  return app;
 }
+
+await setupDesktop([
+  {
+    id: 'solitaire',
+    label: 'Solitaire',
+    icon: solitaireIcon,
+    start: async () => expose('solitare', await (await import('./solitaire/app')).SolitaireApp.create()),
+  },
+]);
