@@ -1,29 +1,27 @@
 import icon from '../assets/solitaire.svg';
+import { askCardBack } from '../cards/backDialog';
+import { loadCourtImages } from '../cards/cardFaces';
+import { shuffledDeck, type CardId } from '../cards/cards';
+import { Cascade, fullFoundations } from '../cards/cascade';
+import { windowSizeFor } from '../cards/metrics';
+import { setupPointer } from '../cards/pointer';
+import { CardTextures } from '../cards/textures';
 import { formatTime } from '../ui/bestTimes';
 import { dialogOpen } from '../ui/dialog';
 import { el } from '../ui/dom';
 import { buildMenuBar } from '../ui/menu';
 import { Stopwatch } from '../ui/stopwatch';
 import { XpWindow } from '../ui/window';
-import { askCardBack, askDealAgain, askOptions, showHelp } from './dialogs';
-import { shuffledDeck, type CardId } from './game/cards';
-import { Klondike, dealState, type KlondikeState } from './game/klondike';
-import { SCORE } from './game/scoring';
-import { setupPointer } from './pointer';
-import { Board } from './render/board';
-import { loadCourtImages } from './render/cardFaces';
-import { Cascade, fullFoundations } from './render/cascade';
-import { DEFAULT_FELT_H, DEFAULT_FELT_W } from './render/metrics';
-import { CardTextures } from './render/textures';
+import { Board, DEFAULT_FELT_H, DEFAULT_FELT_W } from './board';
+import { askDealAgain, askOptions, showHelp } from './dialogs';
+import { Klondike, dealState, type KlondikeState } from './klondike';
+import { SCORE } from './scoring';
 import { bestTimes, loadSettings, saveSettings } from './settings';
 
 type Phase = 'playing' | 'celebrating' | 'demo' | 'over';
 
 const DEAL_STAGGER_MS = 14;
 const COLLECT_STAGGER_MS = 90;
-/** Titulek, nabídka, stavový řádek a rámeček okna. */
-const CHROME_H = 78;
-const CHROME_W = 8;
 
 export class SolitaireApp {
   private settings = loadSettings();
@@ -53,30 +51,35 @@ export class SolitaireApp {
     this.board.animated = this.settings.animations;
     this.cascade = new Cascade(board);
 
-    const scale = Math.max(
-      1,
-      Math.min((innerWidth * 0.86) / DEFAULT_FELT_W, (innerHeight * 0.86 - CHROME_H) / DEFAULT_FELT_H, 2.4),
-    );
     this.window = new XpWindow({
       title: 'Solitaire',
       icon,
-      size: {
-        width: Math.round(DEFAULT_FELT_W * scale) + CHROME_W,
-        height: Math.round(DEFAULT_FELT_H * scale) + CHROME_H,
-      },
+      size: windowSizeFor(DEFAULT_FELT_W, DEFAULT_FELT_H),
       content: [holder, el('footer', { className: 'status-bar' }, this.status)],
       onVisibility: () => this.updateClock(),
       onClose: () => this.deal(),
     });
     this.window.center();
     this.pointer = setupPointer(canvas, board, {
-      game: () => (this.phase === 'playing' && !this.game.isWon ? this.game : null),
+      ready: () => this.phase === 'playing' && !this.game.isWon,
       interrupt: () => this.interrupt(),
-      drawFromStock: () => this.play((g) => g.drawFromStock()),
-      flip: (column) => this.play((g) => g.flip(column)),
+      press: ({ pile, index }) => {
+        if (pile.kind === 'stock') {
+          this.play((g) => g.drawFromStock());
+          return [];
+        }
+        const cards = this.game.pickUp(pile, index);
+        if (cards.length === 0 && pile.kind === 'tableau') this.play((g) => g.flip(pile.index));
+        return cards;
+      },
+      doubleTap: ({ pile }, cards) => {
+        if (cards.length !== 1) return false;
+        this.play((g) => g.sendToFoundation(pile));
+        return true;
+      },
+      secondary: () => this.collect(),
+      canDrop: (cards, to) => this.game.canDrop(cards, to),
       move: (from, index, to) => this.play((g) => g.move(from, index, to)),
-      sendToFoundation: (from) => this.play((g) => g.sendToFoundation(from)),
-      collect: () => this.collect(),
       snapBack: () => board.sync(this.game, true),
     });
     this.buildMenus();

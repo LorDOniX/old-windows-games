@@ -1,4 +1,4 @@
-import { ACE, KING, isRed, rankOf, suitIndex, type CardId } from './cards';
+import { ACE, KING, isRed, rankOf, suitIndex, type CardId } from '../cards/cards';
 import { SCORE, recyclePenalty, timeBonus, type DrawCount } from './scoring';
 
 export type PileRef =

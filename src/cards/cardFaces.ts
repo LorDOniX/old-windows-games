@@ -1,4 +1,4 @@
-import { KING, QUEEN, JACK, isRed, rankOf, suitOf, type CardId, type Suit } from '../game/cards';
+import { KING, QUEEN, JACK, isRed, rankOf, suitOf, type CardId, type Suit } from './cards';
 import { CARD_H, CARD_W } from './metrics';
 
 /* Tvary znaků, hodnot i figur pocházejí ze sady Adriana Kennarda (CC0), viz README. */

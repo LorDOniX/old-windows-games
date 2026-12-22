@@ -1,13 +1,16 @@
 import { Mesh, Scene, type MeshBasicMaterial, type PlaneGeometry } from 'three';
-import { flatMaterial, unitPlane } from '../../ui/sprites';
-import { suitIndex, type CardId } from '../game/cards';
-import type { Board } from './board';
+import { flatMaterial, unitPlane } from '../ui/sprites';
+import { suitIndex, type CardId } from './cards';
+import type { CardTable, Point } from './cardTable';
 import { CARD_H, CARD_W } from './metrics';
 
 const STEP_MS = 1000 / 120;
 const MAX_STEPS_PER_FRAME = 10;
 const GRAVITY = 0.98;
 const BOUNCE = 0.85;
+
+/** Stůl s cílovými balíčky, ze kterých karty vyskakují. */
+export type CascadeTable = CardTable & { foundationTop(index: number, count: number): Point };
 
 interface Flying {
   x: number;
@@ -29,7 +32,7 @@ export class Cascade {
   private pending = 0;
   private onEnd: (() => void) | null = null;
 
-  constructor(private readonly board: Board) {
+  constructor(private readonly board: CascadeTable) {
     this.mesh = new Mesh(unitPlane, flatMaterial(board.textures.faces[0]!));
     this.scene.add(this.mesh);
   }

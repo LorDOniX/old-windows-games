@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shuffledDeck } from './cards';
+import { shuffledDeck } from '../cards/cards';
 import { Klondike, type KlondikeState } from './klondike';
 import { timeBonus } from './scoring';
 

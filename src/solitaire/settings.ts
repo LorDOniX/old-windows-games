@@ -1,6 +1,6 @@
 import { BestTimes } from '../ui/bestTimes';
 import { readStored, writeStored } from '../ui/storage';
-import type { DrawCount } from './game/scoring';
+import type { DrawCount } from './scoring';
 
 export interface Settings {
   draw: DrawCount;
