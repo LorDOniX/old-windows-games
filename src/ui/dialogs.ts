@@ -182,6 +182,7 @@ export async function showHelp(): Promise<void> {
         'Karty se přesouvají tažením, do sloupců střídavě červená a černá sestupně.',
         'Klik na zakrytou vrchní kartu sloupce ji otočí.',
         'Dvojklik pošle kartu na cílové místo, pravé tlačítko tam pošle všechno, co jde.',
+        'Jakmile jsou odkryté všechny karty a balíček je prázdný, máš vyhráno a zbytek se dohraje sám.',
       ]),
       el('h3', { textContent: 'Bodování' }),
       list([

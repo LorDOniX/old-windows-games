@@ -102,6 +102,41 @@ describe('tahy', () => {
   });
 });
 
+describe('odkrytá hra', () => {
+  /** Čtyři střídavé řady od krále po eso, tedy celý balíček lícem nahoru. */
+  const runs = () =>
+    (['HS', 'SH', 'DC', 'CD'] as const).map((suits) => ({
+      cards: Array.from({ length: 13 }, (_, i) => card(suits[i % 2] as 'H', 13 - i)),
+      down: 0,
+    }));
+
+  it('se dohraje sama a za každou kartu připíše 10', () => {
+    const g = new Klondike(board({ tableau: runs() }), opts);
+    expect(g.isRevealed).toBe(true);
+    expect(new Set(g.autoFinish()).size).toBe(52);
+    expect(g.isWon).toBe(true);
+    expect(g.score).toBe(520);
+  });
+
+  it('dobere i karty zahrabané v odkládacím balíčku', () => {
+    const g = new Klondike(
+      board({ waste: runs().flatMap((c) => c.cards), wasteFan: 1 }),
+      { draw: 3, autoFlip: false },
+    );
+    g.autoFinish();
+    expect(g.isWon).toBe(true);
+  });
+
+  it('nezačne, dokud je něco zakryté', () => {
+    const [first, ...rest] = runs();
+    const hidden = new Klondike(board({ tableau: [{ ...first!, down: 1 }, ...rest] }), opts);
+    expect(hidden.autoFinish()).toEqual([]);
+    const last = first!.cards.pop()!;
+    const stocked = new Klondike(board({ stock: [last], tableau: [first!, ...rest] }), opts);
+    expect(stocked.autoFinish()).toEqual([]);
+  });
+});
+
 describe('bodování', () => {
   it('odložená karta na sloupec +5, na cíl +10, z cíle -15', () => {
     const g = new Klondike(

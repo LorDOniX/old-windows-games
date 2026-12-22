@@ -1,4 +1,4 @@
-import { shuffledDeck } from './game/cards';
+import { shuffledDeck, type CardId } from './game/cards';
 import { Klondike, dealState, type KlondikeState } from './game/klondike';
 import { SCORE } from './game/scoring';
 import { Board } from './render/board';
@@ -16,7 +16,7 @@ import { setupWindow } from './ui/window';
 type Phase = 'playing' | 'celebrating' | 'demo' | 'over';
 
 const DEAL_STAGGER_MS = 14;
-const COLLECT_STAGGER_MS = 60;
+const COLLECT_STAGGER_MS = 90;
 
 export class App {
   private settings = loadSettings();
@@ -50,7 +50,7 @@ export class App {
       onClose: () => this.deal(),
     });
     this.pointer = setupPointer(canvas, board, {
-      game: () => (this.phase === 'playing' ? this.game : null),
+      game: () => (this.phase === 'playing' && !this.game.isWon ? this.game : null),
       interrupt: () => this.interrupt(),
       drawFromStock: () => this.play((g) => g.drawFromStock()),
       flip: (column) => this.play((g) => g.flip(column)),
@@ -111,14 +111,18 @@ export class App {
       this.board.sync(this.game, true);
       return;
     }
-    this.started = true;
-    this.updateClock();
-    this.board.sync(this.game, true);
+    this.afterMove([]);
   }
 
   private collect(): void {
     const sent = this.game.collect();
-    if (sent.length === 0) return;
+    if (sent.length > 0) this.afterMove(sent);
+  }
+
+  /** `sent` jsou karty odeslané na cílová místa; poletí jedna po druhé. */
+  private afterMove(sent: CardId[]): void {
+    // Když jsou odkryté všechny karty, je vyhráno a zbytek se dohraje sám.
+    sent.push(...this.game.autoFinish());
     this.started = true;
     this.updateClock();
     this.board.sync(this.game, true, new Map(sent.map((card, i) => [card, i * COLLECT_STAGGER_MS])));

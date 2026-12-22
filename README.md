@@ -23,6 +23,9 @@ Potřebuje Node 22.12 nebo novější.
 | Nová hra / zpět | F2 / Ctrl+Z (na Macu i Cmd+Z) |
 | Předvést závěrečný efekt | Alt+Shift+2 nebo Nápověda → Předvést závěrečný efekt |
 
+Jakmile jsou odkryté všechny karty a balíček je prázdný, je vyhráno: čas se zastaví a zbylé
+karty samy odletí na cílová místa.
+
 ## Skóre na čas
 
 Bodování odpovídá standardnímu bodování z Windows: každých 10 vteřin stojí 2 body

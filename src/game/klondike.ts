@@ -79,6 +79,11 @@ export class Klondike {
     return this.state.foundations.every((f) => f.length === 13);
   }
 
+  /** Žádná karta už neleží rubem nahoru, takže hru nejde prohrát. */
+  get isRevealed(): boolean {
+    return this.state.stock.length === 0 && this.state.tableau.every((c) => c.down === 0);
+  }
+
   /** Karty, které se zvednou při uchopení karty na pozici `index`; prázdné, když uchopit nejde. */
   pickUp(from: PileRef, index: number): CardId[] {
     const { waste, foundations, tableau } = this.state;
@@ -175,10 +180,9 @@ export class Klondike {
   sendToFoundation(from: PileRef): boolean {
     if (from.kind !== 'waste' && from.kind !== 'tableau') return false;
     const index = this.size(from) - 1;
-    const cards = this.pickUp(from, index);
-    const target = this.state.foundations.findIndex((_, i) =>
-      this.canDrop(cards, { kind: 'foundation', index: i }),
-    );
+    const card = this.pickUp(from, index)[0];
+    if (card === undefined) return false;
+    const target = this.foundationFor(card);
     return target >= 0 && this.move(from, index, { kind: 'foundation', index: target });
   }
 
@@ -202,6 +206,36 @@ export class Klondike {
     return sent;
   }
 
+  /**
+   * Dohraje odkrytou hru: všechny zbylé karty pošle na cílové balíčky, z odkládacího balíčku
+   * i zprostřed. Vrací karty v pořadí, v jakém odešly.
+   */
+  autoFinish(): CardId[] {
+    if (!this.isRevealed) return [];
+    const { waste, foundations, tableau } = this.state;
+    const sent: CardId[] = [];
+    this.commit(() => {
+      const piles = [waste, ...tableau.map((c) => c.cards)];
+      for (let progress = true; progress; ) {
+        progress = false;
+        for (const pile of piles) {
+          const at = pile.findLastIndex(
+            (card, i) => (pile === waste || i === pile.length - 1) && this.foundationFor(card) >= 0,
+          );
+          if (at < 0) continue;
+          const card = pile[at]!;
+          pile.splice(at, 1);
+          foundations[this.foundationFor(card)]!.push(card);
+          sent.push(card);
+          progress = true;
+        }
+      }
+      this.state.wasteFan = 0;
+      return sent.length * SCORE.toFoundation;
+    });
+    return sent;
+  }
+
   undo(): boolean {
     const entry = this.history.pop();
     if (!entry) return false;
@@ -220,6 +254,11 @@ export class Klondike {
     this.addScore(bonus);
     this.history = [];
     return bonus;
+  }
+
+  /** Index cílového balíčku, na který karta právě patří, nebo -1. */
+  private foundationFor(card: CardId): number {
+    return this.state.foundations.findIndex((_, index) => this.canDrop([card], { kind: 'foundation', index }));
   }
 
   private top(pile: PileRef): CardId | undefined {
