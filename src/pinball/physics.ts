@@ -25,7 +25,6 @@ const GRAVITY = 17;
 const MAX_SPEED = 40;
 /** Valivý odpor, podíl rychlosti za vteřinu. */
 const DRAG = 0.06;
-const BUMPER_KICK = 13;
 const FLIP_UP_SPEED = 22.5;
 const FLIP_DOWN_SPEED = 11;
 const FLIPPER_BOUNCE = 0.3;
@@ -184,7 +183,7 @@ export class World {
     this.collideArch();
     for (const wall of WALLS) this.collideWall(wall);
     BUMPERS.forEach((bumper, index) => {
-      const hit = this.collide(this.x - bumper.x, this.y - bumper.y, bumper.radius, 0.5, BUMPER_KICK);
+      const hit = this.collide(this.x - bumper.x, this.y - bumper.y, bumper.radius, 0.5, bumper.kick);
       if (hit > 0.3) this.events.push({ type: 'bumper', index });
     });
     for (const flipper of this.flippers) this.collideFlipper(flipper);

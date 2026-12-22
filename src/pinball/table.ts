@@ -40,6 +40,9 @@ export interface Wall {
 
 export interface Bumper extends Vec {
   radius: number;
+  /** Medúza je velký nárazník, ježek malý a slabší. */
+  kind: 'jelly' | 'urchin';
+  kick: number;
 }
 
 export interface Sensor extends Vec {
@@ -70,9 +73,11 @@ export const FLIPPERS: readonly FlipperSpec[] = [
 ];
 
 export const BUMPERS: readonly Bumper[] = [
-  { x: 3.3, y: 12.7, radius: 0.62 },
-  { x: 5.9, y: 13.1, radius: 0.62 },
-  { x: 4.6, y: 10.7, radius: 0.62 },
+  { x: 3.3, y: 12.7, radius: 0.62, kind: 'jelly', kick: 13 },
+  { x: 5.9, y: 13.1, radius: 0.62, kind: 'jelly', kick: 13 },
+  { x: 4.7, y: 10.8, radius: 0.62, kind: 'jelly', kick: 13 },
+  { x: 4.55, y: 14.75, radius: 0.34, kind: 'urchin', kick: 9 },
+  { x: 2.85, y: 10.1, radius: 0.34, kind: 'urchin', kick: 9 },
 ];
 
 export const HOLE = { x: 7.9, y: 13.3, radius: 0.42 };
