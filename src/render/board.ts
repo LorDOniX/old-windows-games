@@ -31,13 +31,16 @@ export interface Hit {
 interface Placement extends Point {
   faceUp: boolean;
   order: number;
-  visible: boolean;
+  /** Karta, která tuhle po dosednutí úplně zakryje; null, když je vždy aspoň kousek vidět. */
+  coveredBy: CardId | null;
 }
 
 interface Tween {
   fromX: number;
   fromY: number;
   fromAngle: number;
+  /** Pořadí na původním místě, platí než se karta pohne. */
+  fromOrder: number;
   start: number;
   duration: number;
 }
@@ -68,7 +71,7 @@ class CardView {
   readonly group = new Group();
   private readonly front: Mesh;
   private readonly back: Mesh;
-  target: Placement = { x: 0, y: 0, faceUp: false, order: 0, visible: true };
+  target: Placement = { x: 0, y: 0, faceUp: false, order: 0, coveredBy: null };
   x = 0;
   y = 0;
   angle = Math.PI;
@@ -161,6 +164,7 @@ export class Board {
     const now = performance.now();
     this.place(game, (card, placement) => {
       const view = this.cards[card]!;
+      const fromOrder = view.target.order;
       view.target = placement;
       const angle = placement.faceUp ? 0 : Math.PI;
       const moved = view.x !== placement.x || view.y !== placement.y || view.angle !== angle;
@@ -169,6 +173,7 @@ export class Board {
           fromX: view.x,
           fromY: view.y,
           fromAngle: view.angle,
+          fromOrder,
           start: now + (delays?.get(card) ?? 0),
           duration: MOVE_MS,
         };
@@ -300,12 +305,15 @@ export class Board {
 
   private draw(): void {
     this.dirty = false;
+    const now = performance.now();
     for (const [card, view] of this.cards.entries()) {
-      const { target } = view;
-      const raised = this.dragging.has(card) || view.tween !== null;
-      view.group.visible = (target.visible || raised) && !this.launched.has(card);
+      const { target, tween } = view;
+      const raised = this.dragging.has(card) || tween !== null;
+      const covered = target.coveredBy !== null && this.cards[target.coveredBy]!.tween === null;
+      view.group.visible = (!covered || raised) && !this.launched.has(card);
       view.group.rotation.y = view.angle;
-      view.setOrder(target.order + (raised ? RAISED : 0));
+      if (tween && now < tween.start) view.setOrder(tween.fromOrder);
+      else view.setOrder(target.order + (raised ? RAISED : 0));
       this.placeOnPixels(view.group, view.x, view.y);
     }
     const stock = this.columnOrigin(0, MARGIN_TOP);
@@ -336,7 +344,8 @@ export class Board {
     const { stock, waste, wasteFan, foundations, tableau } = game.state;
     let order = 0;
     /** V balíčku na sobě stačí kreslit vršek a okraje, zbytek by jen ztmavil rohy. */
-    const stacked = (i: number, count: number, layer: number) => i >= count - 4 || (i + 1) % layer === 0;
+    const coveredBy = (pile: readonly CardId[], i: number, layer: number, shown = 4) =>
+      (i + 1) % layer === 0 ? null : (pile[i + shown] ?? null);
 
     const stockAt = this.columnOrigin(0, MARGIN_TOP);
     stock.forEach((card, i) => {
@@ -346,7 +355,7 @@ export class Board {
         y: stockAt.y + layer,
         faceUp: false,
         order: order++,
-        visible: stacked(i, stock.length, 10),
+        coveredBy: coveredBy(stock, i, 10),
       });
     });
 
@@ -359,7 +368,7 @@ export class Board {
         y: wasteAt.y + layer + fanned * WASTE_FAN.y,
         faceUp: true,
         order: order++,
-        visible: i >= waste.length - 6 || (i + 1) % 10 === 0,
+        coveredBy: coveredBy(waste, i, 10, 6),
       });
     });
 
@@ -369,7 +378,7 @@ export class Board {
           ...this.foundationTop(f, i + 1),
           faceUp: true,
           order: order++,
-          visible: stacked(i, pile.length, 4),
+          coveredBy: coveredBy(pile, i, 4),
         });
       });
     });
@@ -385,7 +394,7 @@ export class Board {
           y: at.y + Math.min(i, down) * FAN_DOWN + Math.max(0, i - down) * step,
           faceUp: i >= down,
           order: order++,
-          visible: true,
+          coveredBy: null,
         });
       });
     });
