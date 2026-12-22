@@ -1,6 +1,6 @@
-# Solitaire, Hledání min a pinball Hlubina
+# Solitaire, FreeCell, Hledání min a pinball Hlubina
 
-Tři hry na jedné ploše ve stylu Windows XP. Vite, TypeScript a Three.js.
+Hry na jedné ploše ve stylu Windows XP. Vite, TypeScript a Three.js.
 
 ```sh
 npm install
@@ -32,6 +32,19 @@ Bodování odpovídá standardnímu bodování z Windows: každých 10 vteřin s
 a za dohrání je bonus `700 000 / počet vteřin` (hra pod 30 vteřin bonus nemá).
 Čas běží od prvního tahu a zastaví se při minimalizaci okna nebo přepnutí panelu.
 Deset nejlepších časů pro každý způsob tažení se ukládá do `localStorage`.
+
+## FreeCell
+
+| Akce | Jak |
+| --- | --- |
+| Přesunout karty | tažení, nebo klik na sloupec a pak na cíl |
+| Odložit kartu | dvojklik: na cílové místo, jinak do volného pole |
+| Ukázat zakrytou kartu | podržet pravé tlačítko |
+| Nová hra / vybrat číslo / zpět | F2 / F3 / Ctrl+Z |
+
+Hry mají čísla 1 až 1 000 000 a rozdávají se stejně jako ve Windows, takže třeba hra 11982
+je i tady neřešitelná. Nepotřebné karty odlétají na cílová místa samy. Statistika a nejlepší
+časy se ukládají do `localStorage`.
 
 ## Hledání min
 
@@ -67,8 +80,10 @@ nezávisle na snímkové frekvenci. Rozložení stolu je celé v `src/pinball/ta
 
 ## Struktura
 
-- `src/solitaire` – Solitaire: `game` jsou pravidla a bodování, `render` scéna v Three.js
-  a závěrečný efekt (`cascade.ts`), `app.ts` to spojuje
+- `src/cards` – společný základ karetních her: kreslení karet, stůl v Three.js (`cardTable.ts`),
+  myš (`pointer.ts`) a závěrečný efekt (`cascade.ts`)
+- `src/solitaire` – Solitaire: `klondike.ts` pravidla, `scoring.ts` bodování, `board.ts` rozložení
+- `src/freecell` – FreeCell: `freecell.ts` pravidla a rozdávání podle čísla, `board.ts` rozložení
 - `src/mines` – Hledání min: `minefield.ts` jsou pravidla, `view.ts` a `sprites.ts` vykreslení
 - `src/pinball` – Hlubina: `table.ts` rozložení stolu, `physics.ts` kulička a pálky, `rules.ts` výpravy
   a skóre, `view.ts` scéna, `models.ts` modely, `art.ts` potisk, `sound.ts` a `music.ts` zvuky a hudba

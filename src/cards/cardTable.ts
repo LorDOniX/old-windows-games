@@ -187,9 +187,20 @@ export abstract class CardTable {
     this.dirty = true;
   }
 
+  /** Vytáhne zakrytou kartu nad ostatní, dokud se nezavolá s null. */
+  peek(card: CardId | null): void {
+    this.dragging = new Set(card === null ? [] : [card]);
+    this.dirty = true;
+  }
+
   endDrag(): void {
     this.dragging.clear();
     this.dirty = true;
+  }
+
+  /** Velikost jednotky karet v CSS pixelech. */
+  get unit(): number {
+    return this.cssScale;
   }
 
   get busy(): boolean {

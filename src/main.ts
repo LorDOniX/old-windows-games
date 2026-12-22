@@ -1,4 +1,5 @@
 import './style.css';
+import freecellIcon from './assets/freecell.svg';
 import minesIcon from './assets/mines.svg';
 import pinballIcon from './assets/pinball.svg';
 import solitaireIcon from './assets/solitaire.svg';
@@ -16,6 +17,12 @@ await setupDesktop([
     label: 'Solitaire',
     icon: solitaireIcon,
     start: async () => expose('solitare', await (await import('./solitaire/app')).SolitaireApp.create()),
+  },
+  {
+    id: 'freecell',
+    label: 'FreeCell',
+    icon: freecellIcon,
+    start: async () => expose('freecell', await (await import('./freecell/app')).FreeCellApp.create()),
   },
   {
     id: 'mines',

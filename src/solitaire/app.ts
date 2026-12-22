@@ -3,6 +3,7 @@ import { askCardBack } from '../cards/backDialog';
 import { loadCourtImages } from '../cards/cardFaces';
 import { shuffledDeck, type CardId } from '../cards/cards';
 import { Cascade, fullFoundations } from '../cards/cascade';
+import { createFelt, keepFitted } from '../cards/felt';
 import { windowSizeFor } from '../cards/metrics';
 import { setupPointer } from '../cards/pointer';
 import { CardTextures } from '../cards/textures';
@@ -43,9 +44,7 @@ export class SolitaireApp {
   }
 
   private constructor(courts: Awaited<ReturnType<typeof loadCourtImages>>) {
-    const canvas = el('canvas', { className: 'felt' });
-    canvas.setAttribute('aria-label', 'Herní plocha');
-    const holder = el('div', { className: 'felt-holder' }, canvas);
+    const { canvas, holder } = createFelt();
     const board = new Board(canvas, new CardTextures(courts, this.settings.back));
     this.board = board;
     this.board.animated = this.settings.animations;
@@ -85,10 +84,7 @@ export class SolitaireApp {
     this.buildMenus();
     this.bindKeys();
 
-    const fit = () => board.resize(holder.clientWidth, holder.clientHeight, devicePixelRatio);
-    fit();
-    new ResizeObserver(fit).observe(holder);
-    addEventListener('resize', fit);
+    keepFitted(board, holder);
     document.addEventListener('visibilitychange', () => this.updateClock());
 
     this.deal();
