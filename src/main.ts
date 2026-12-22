@@ -4,6 +4,8 @@ import heartsIcon from './assets/hearts.svg';
 import minesIcon from './assets/mines.svg';
 import pinballIcon from './assets/pinball.svg';
 import solitaireIcon from './assets/solitaire.svg';
+import saversIcon from './assets/savers.svg';
+import { watchIdle } from './savers/fullscreen';
 import { setupDesktop } from './ui/desktop';
 
 /** Při vývoji zpřístupní hru z konzole, v produkčním sestavení nedělá nic. */
@@ -12,6 +14,7 @@ function expose<T>(name: string, app: T): T {
   return app;
 }
 
+watchIdle();
 await setupDesktop([
   {
     id: 'solitaire',
@@ -42,5 +45,11 @@ await setupDesktop([
     label: 'Hlubina',
     icon: pinballIcon,
     start: async () => expose('pinball', new (await import('./pinball/app')).PinballApp()),
+  },
+  {
+    id: 'savers',
+    label: 'Spořiče obrazovky',
+    icon: saversIcon,
+    start: async () => expose('sporice', new (await import('./savers/app')).SaversApp()),
   },
 ]);

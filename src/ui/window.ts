@@ -13,6 +13,13 @@ export interface WindowOptions {
 
 const NARROW = 700;
 const openWindows: XpWindow[] = [];
+let covered = false;
+
+/** Spořič zakryje celou plochu: okna se chovají jako schovaná a hry se pozastaví. */
+export function setCovered(on: boolean): void {
+  covered = on;
+  for (const window of openWindows) window.notifyCovered();
+}
 
 /** Okno ve stylu Luna. Křížek i minimalizace ho schovají na ikonu na ploše. */
 export class XpWindow {
@@ -67,7 +74,11 @@ export class XpWindow {
   }
 
   get visible(): boolean {
-    return !this.root.hidden;
+    return !this.root.hidden && !covered;
+  }
+
+  notifyCovered(): void {
+    if (!this.root.hidden) this.options.onVisibility();
   }
 
   /** Aktivní je nejvýš ležící viditelné okno; jen jemu patří klávesy. */

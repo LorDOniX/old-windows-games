@@ -1,6 +1,6 @@
-# Solitaire, FreeCell, Hledání min a pinball Hlubina
+# Solitaire, FreeCell, Srdce, Hledání min, pinball Hlubina a spořiče
 
-Hry na jedné ploše ve stylu Windows XP. Vite, TypeScript a Three.js.
+Hry a spořiče obrazovky na jedné ploše ve stylu Windows XP. Vite, TypeScript a Three.js.
 
 ```sh
 npm install
@@ -46,6 +46,12 @@ Hry mají čísla 1 až 1 000 000 a rozdávají se stejně jako ve Windows, tak�
 je i tady neřešitelná. Nepotřebné karty odlétají na cílová místa samy. Statistika a nejlepší
 časy se ukládají do `localStorage`.
 
+## Srdce
+
+Proti třem počítačovým hráčům, kteří vidí jen vlastní karty a to, co už bylo zahráno.
+Klikem se vybírají karty k předání i karta do štychu. F2 je nová hra, F9 skóre. Hraje se
+do 100 bodů a kdo sebere všech 26, připíše je ostatním.
+
 ## Hledání min
 
 | Akce | Jak |
@@ -78,19 +84,32 @@ rozlišení s malou paletou a zapíná se v nabídce Hra.
 Trefa do vraku spustí výpravu, splněná výprava zvedne hodnost. Fyzika běží v kroku 1 ms
 nezávisle na snímkové frekvenci. Rozložení stolu je celé v `src/pinball/table.ts`.
 
+## Spořiče obrazovky
+
+Ikona na ploše otevře výběr s náhledem. Jsou tu všechny systémové spořiče z Windows 95 a 98:
+3D bludiště, květinová krabice, létající objekty, potrubí, 3D text, běžící text, křivky a barvy,
+létající okna, Mystifikace, prázdná obrazovka a průlet vesmírem, plus náhodný výběr.
+Ukončí je pohyb myši, klik nebo klávesa a rozehraná hra se mezitím pozastaví.
+
+Spořič se umí spustit i sám po nastavené nečinnosti. Prohlížeč pak nedovolí celou obrazovku,
+takže zakryje jen stránku.
+
 ## Struktura
 
 - `src/cards` – společný základ karetních her: kreslení karet, stůl v Three.js (`cardTable.ts`),
   myš (`pointer.ts`) a závěrečný efekt (`cascade.ts`)
 - `src/solitaire` – Solitaire: `klondike.ts` pravidla, `scoring.ts` bodování, `board.ts` rozložení
 - `src/freecell` – FreeCell: `freecell.ts` pravidla a rozdávání podle čísla, `board.ts` rozložení
+- `src/hearts` – Srdce: `hearts.ts` pravidla, `bot.ts` počítačoví hráči, `board.ts` rozložení
 - `src/mines` – Hledání min: `minefield.ts` jsou pravidla, `view.ts` a `sprites.ts` vykreslení
 - `src/pinball` – Hlubina: `table.ts` rozložení stolu, `physics.ts` kulička a pálky, `rules.ts` výpravy
   a skóre, `view.ts` scéna, `models.ts` modely, `art.ts` potisk, `sound.ts` a `music.ts` zvuky a hudba
+- `src/savers` – spořiče: `catalog.ts` seznam, `flat.ts` ploché, ostatní 3D po souborech,
+  `fullscreen.ts` spuštění a hlídání nečinnosti, `app.ts` okno s náhledem
 - `src/ui` – společná plocha, okna, nabídky, dialogy a nejlepší časy
 
 ## Grafika
 
 Figury, znaky a číslice vycházejí ze sady [Adriana Kennarda](https://www.me.uk/cards/)
 (CC0), převzaté z balíčku [@letele/playing-cards](https://github.com/letele/playing-cards).
-Ruby karet, miny, pinball, ikony a pozadí jsou vlastní, žádná grafika nepochází z Windows.
+Ruby karet, miny, pinball, spořiče, ikony a pozadí jsou vlastní, žádná grafika nepochází z Windows.
