@@ -30,7 +30,7 @@ export const RANKS = [
 ] as const;
 
 const GOAL_LABELS: Record<Goal, string> = {
-  bumper: 'medúzy',
+  bumper: 'odrážeče',
   target: 'terče',
   lane: 'horní průjezdy',
   orbit: 'levý proud',
@@ -197,7 +197,7 @@ export class PinballGame {
         this.say('Levé terče: záchrana kuličky', 'bank');
       } else {
         this.bumperLevel = Math.min(MAX_BUMPER_LEVEL, this.bumperLevel + 1);
-        this.say(`Pravé terče: medúzy za ${POINTS.bumper * this.bumperLevel}`, 'bank');
+        this.say(`Pravé terče: odrážeče za ${POINTS.bumper * this.bumperLevel}`, 'bank');
       }
     }
     this.progress('target');

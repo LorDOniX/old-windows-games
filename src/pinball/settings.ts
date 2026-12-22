@@ -15,8 +15,8 @@ export interface HighScore {
 export interface PinballSettings {
   sound: boolean;
   music: boolean;
-  /** Nízké rozlišení a omezená paleta. */
-  retro: boolean;
+  /** Nízké rozlišení a omezená paleta místo detailní grafiky. */
+  lowRes: boolean;
   players: number;
   keys: KeyMap;
 }
@@ -27,7 +27,7 @@ const SCORES_KEY = 'pinball.highScores';
 const MAX_SCORES = 10;
 
 export function loadSettings(): PinballSettings {
-  const defaults: PinballSettings = { sound: true, music: true, retro: true, players: 1, keys: DEFAULT_KEYS };
+  const defaults: PinballSettings = { sound: true, music: true, lowRes: false, players: 1, keys: DEFAULT_KEYS };
   const stored = readStored(SETTINGS_KEY) as Partial<PinballSettings> | null;
   return { ...defaults, ...stored, keys: { ...DEFAULT_KEYS, ...stored?.keys } };
 }

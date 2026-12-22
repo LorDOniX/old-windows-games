@@ -44,7 +44,7 @@ export async function showHelp(keys: KeyMap): Promise<void> {
         'Trefa do vraku vpravo nahoře spustí výpravu. Blikající světla ukazují, co k ní zbývá.',
         'Každá splněná výprava zvedne hodnost a posune tě hlouběji. Za každou třetí je kulička navíc.',
         'Katapulty v krajních drahách kuličku vrátí, každý jednou za kuličku.',
-        'Levé terče zapnou záchranu kuličky, pravé zdraží medúzy.',
+        'Levé terče zapnou záchranu kuličky, pravé zdraží odrážeče (medúzy a ježky).',
         'Tři horní průjezdy zvednou násobič skóre, stiskem pálky rozsvícená světla posouváš.',
       ]),
     ],

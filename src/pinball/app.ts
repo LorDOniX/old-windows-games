@@ -68,7 +68,7 @@ export class PinballApp {
 
     const fit = () => this.view.resize(holder.clientWidth, holder.clientHeight, devicePixelRatio);
     fit();
-    this.view.setRetro(this.settings.retro);
+    this.view.setRetro(this.settings.lowRes);
     new ResizeObserver(() => {
       fit();
       this.draw(0);
@@ -284,10 +284,10 @@ export class PinballApp {
           },
           {
             label: 'Dobová grafika',
-            checked: () => this.settings.retro,
+            checked: () => this.settings.lowRes,
             run: () => {
-              this.change({ retro: !this.settings.retro });
-              this.view.setRetro(this.settings.retro);
+              this.change({ lowRes: !this.settings.lowRes });
+              this.view.setRetro(this.settings.lowRes);
             },
           },
           {

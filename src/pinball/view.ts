@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping,
+  NeutralToneMapping,
   AmbientLight,
   BoxGeometry,
   BufferGeometry,
@@ -7,31 +7,40 @@ import {
   CircleGeometry,
   CylinderGeometry,
   DirectionalLight,
+  DoubleSide,
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
-  LatheGeometry,
+  HalfFloatType,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
   PerspectiveCamera,
+  PointLight,
   PlaneGeometry,
   PMREMGenerator,
   Scene,
   Shape,
+  ShapeGeometry,
   SphereGeometry,
   TorusGeometry,
   TubeGeometry,
   Vector2,
   Vector3,
+  WebGLRenderTarget,
   WebGLRenderer,
   type Material,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FIELD, playfieldTexture, titleTexture } from './art';
+import { FIELD, playfieldTexture, reefTexture, shellTexture, titleTexture } from './art';
+import { MATERIALS, coral, jellyfish, post, rock, seaweed, submarine, urchin, wreck } from './models';
 import { RAMP, type World } from './physics';
 import { RETRO_HEIGHT, RetroPass } from './retro';
 import type { PinballGame } from './rules';
@@ -59,8 +68,9 @@ const FLASH_SECONDS = 0.16;
 /** Sklon pohledu nad rovinou stolu. */
 const CAMERA_TILT = (54 * Math.PI) / 180;
 
-/** Barvy medúz podle úrovně. */
-const BUMPER_COLORS = [0xff6f91, 0xffa53d, 0xc77dff];
+/** Barvy medúz a ježků podle úrovně. */
+const BUMPER_COLORS = [0xff4f7d, 0xff9a2e, 0xb45cff];
+const URCHIN_COLORS = [0x8a5cff, 0xff5c8a, 0x35d6c2];
 
 interface Glow {
   material: MeshStandardMaterial;
@@ -75,7 +85,9 @@ export class PinballView {
   private readonly ball: Mesh;
   private readonly flippers: Group[];
   private readonly plunger: Group;
-  private readonly bumpers: (Glow & { dome: Mesh })[] = [];
+  private readonly bumpers: (Glow & { cap: Group; colors: readonly number[]; light: PointLight })[] = [];
+  private readonly weeds: Mesh[] = [];
+  private propeller: Mesh | null = null;
   private readonly slings: Glow[] = [];
   private readonly targets = new Map<TargetId, Glow>();
   private readonly lanes: MeshStandardMaterial[] = [];
@@ -84,15 +96,20 @@ export class PinballView {
   private readonly multipliers: MeshStandardMaterial[] = [];
   private readonly kickbacks: MeshStandardMaterial[];
   private readonly retroPass = new RetroPass();
+  private readonly composer: EffectComposer;
+  private readonly bloom = new UnrealBloomPass(new Vector2(1, 1), 0.1, 0.15, 1.6);
   private retro = false;
   private size = { width: 0, height: 0, pixelRatio: 1 };
+  /** Nejvyšší hustota pixelů; na pomalé grafice se sama sníží. */
+  private maxPixelRatio = 2;
+  private slowFrames = 0;
   private shake = new Vector2();
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
-    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.setClearColor(0x050b18);
     const pmrem = new PMREMGenerator(this.renderer);
@@ -100,6 +117,13 @@ export class PinballView {
     this.scene.environmentIntensity = 0.3;
     pmrem.dispose();
     this.camera.up.set(0, 0, 1);
+    this.composer = new EffectComposer(
+      this.renderer,
+      new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }),
+    );
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
 
     this.addLights();
     this.addCabinet();
@@ -136,10 +160,15 @@ export class PinballView {
   resize(width: number, height: number, pixelRatio: number): void {
     if (width < 1 || height < 1) return;
     this.size = { width, height, pixelRatio };
-    this.renderer.setPixelRatio(this.retro ? Math.min(1, RETRO_HEIGHT / height) : Math.min(2, pixelRatio));
+    this.renderer.setPixelRatio(this.retro ? Math.min(1, RETRO_HEIGHT / height) : Math.min(this.maxPixelRatio, pixelRatio));
     this.renderer.setSize(width, height, false);
     const { width: w, height: h } = this.renderer.domElement;
-    if (this.retro) this.retroPass.resize(w, h);
+    if (this.retro) {
+      this.retroPass.resize(w, h);
+    } else {
+      this.composer.setPixelRatio(this.renderer.getPixelRatio());
+      this.composer.setSize(width, height);
+    }
     this.camera.aspect = width / height;
     this.fitCamera();
   }
@@ -166,7 +195,20 @@ export class PinballView {
     this.shake.set(dx, dy).multiplyScalar(0.09);
   }
 
+  /** Když se grafika dlouhodobě nedrží aspoň 40 snímků za vteřinu, ubere na ostrosti a pak na záři. */
+  private adaptQuality(dt: number): void {
+    if (this.retro || dt === 0) return;
+    this.slowFrames = Math.max(0, this.slowFrames + (dt > 1 / 40 ? 1 : -2));
+    if (this.slowFrames < 60 || !this.bloom.enabled) return;
+    this.slowFrames = 0;
+    const current = this.renderer.getPixelRatio();
+    if (current > 1) this.maxPixelRatio = Math.max(1, current - 0.5);
+    else this.bloom.enabled = false;
+    this.resize(this.size.width, this.size.height, this.size.pixelRatio);
+  }
+
   draw(world: World, game: PinballGame, charge: number, seconds: number, dt: number): void {
+    this.adaptQuality(dt);
     this.ball.position.set(world.x, world.y, world.z + BALL_R);
     this.flippers.forEach((flipper, i) => {
       const { angle, spec } = world.flippers[i]!;
@@ -180,13 +222,19 @@ export class PinballView {
       g.material.emissiveIntensity = g.flash > 0 ? 3 : base;
     };
     this.bumpers.forEach((b, i) => {
-      const color = BUMPER_COLORS[game.bumperLevel - 1]!;
+      const color = b.colors[game.bumperLevel - 1]!;
       b.material.color.setHex(color);
       b.material.emissive.setHex(color);
-      glow(b, 0.35);
-      const breathe = 1 + 0.03 * Math.sin(seconds * 2.4 + i * 2);
-      b.dome.scale.setScalar(b.flash > 0 ? 1.14 : breathe);
+      b.light.color.setHex(color);
+      glow(b, 0.3);
+      b.light.intensity = b.flash > 0 ? 9 : 1.2;
+      b.cap.scale.setScalar(b.flash > 0 ? 1.13 : 1 + 0.025 * Math.sin(seconds * 2.4 + i * 2));
     });
+    this.weeds.forEach((weed, i) => {
+      weed.rotation.x = 0.09 * Math.sin(seconds * 1.3 + i);
+      weed.rotation.y = 0.12 * Math.sin(seconds * 1.1 + i * 1.7);
+    });
+    if (this.propeller) this.propeller.rotation.x = seconds * 5;
     for (const sling of this.slings) glow(sling, 0.15);
     for (const [id, target] of this.targets) {
       glow(target, game.litTargets.has(id) ? 1.8 : game.remaining?.has('target') && blink ? 0.9 : 0.12);
@@ -205,7 +253,7 @@ export class PinballView {
     this.shake.multiplyScalar(Math.exp(-dt * 9));
     this.scene.position.set(this.shake.x, this.shake.y, 0);
     if (this.retro) this.retroPass.render(this.renderer, this.scene, this.camera);
-    else this.renderer.render(this.scene, this.camera);
+    else this.composer.render(dt);
   }
 
   /** Nejbližší pohled, do kterého se vejde celý stůl. */
@@ -263,7 +311,7 @@ export class PinballView {
     const height = FIELD.top - FIELD.bottom;
     const field = this.add(
       new PlaneGeometry(width, height),
-      new MeshStandardMaterial({ map: playfieldTexture(), roughness: 0.8, envMapIntensity: 0.25 }),
+      new MeshStandardMaterial({ map: playfieldTexture(), roughness: 0.62, envMapIntensity: 0.3 }),
       false,
     );
     field.position.set(FIELD.left + width / 2, FIELD.bottom + height / 2, 0);
@@ -274,11 +322,11 @@ export class PinballView {
     rim.moveTo(l, b).lineTo(-0.16, b).lineTo(-0.16, ARCH.y);
     rim.absarc(ARCH.x, ARCH.y, ARCH.radius + 0.16, Math.PI, 0, true);
     rim.lineTo(TABLE_W + 0.16, b).lineTo(r, b).lineTo(r, t).lineTo(l, t).lineTo(l, b);
-    const wood = new MeshStandardMaterial({ color: 0x14304a, roughness: 0.45, metalness: 0.35 });
+    const wood = new MeshStandardMaterial({ color: 0x173a58, roughness: 0.7, metalness: 0.1, map: reefTexture() });
     const frame = this.add(new ExtrudeGeometry(rim, { depth: 0.85, bevelEnabled: false, curveSegments: 64 }), wood);
     frame.position.z = -0.1;
 
-    const brass = this.brass();
+    const { brass } = MATERIALS;
     const arch = Array.from({ length: 65 }, (_, i) => {
       const a = Math.PI - (i / 64) * Math.PI;
       return new Vector3(ARCH.x + Math.cos(a) * (ARCH.radius + 0.1), ARCH.y + Math.sin(a) * (ARCH.radius + 0.1), 0.78);
@@ -287,16 +335,19 @@ export class PinballView {
     this.add(new TubeGeometry(new CatmullRomCurve3(rail, false, 'catmullrom', 0.01), 300, 0.09, 10), brass);
   }
 
-  private brass(): MeshStandardMaterial {
-    return new MeshStandardMaterial({ color: 0xe0a64a, metalness: 0.95, roughness: 0.24, envMapIntensity: 1.8 });
-  }
-
   private addWalls(): void {
     const plain = WALLS.filter((w) => w.look === 'wall' && w.a.x > -0.05 && w.a.x < TABLE_W);
     const teal = new MeshStandardMaterial({ color: 0x27b3ab, metalness: 0.55, roughness: 0.28, envMapIntensity: 1.4 });
     this.add(mergeGeometries(plain.map((w) => capsuleGeometry(w, WALL_H))), teal);
     const caps = plain.map((w) => capsuleGeometry({ ...w, radius: w.radius * 0.72 }, 0.05).translate(0, 0, WALL_H));
-    this.add(mergeGeometries(caps), this.brass());
+    this.add(mergeGeometries(caps), MATERIALS.brass);
+
+    // Sloupky na volných koncích stěn.
+    const ends = [
+      [1.3, 11.7], [1.75, 16.2], [0.74, 6.2], [DIVIDER_X - 0.74, 6.2], [DIVIDER_X, 13.6],
+      ...LANE_POSTS.flatMap((x) => [[x, 16.2], [x, 17]]),
+    ] as [number, number][];
+    for (const [x, y] of ends) this.scene.add(post(x, y, 0.09));
 
     const gate = WALLS.find((w) => w.look === 'gate')!;
     this.add(
@@ -310,35 +361,26 @@ export class PinballView {
       const material = new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.1, roughness: 0.4 });
       this.add(capsuleGeometry(wall, 0.58), material);
       this.targets.set(wall.event.id, { material, flash: 0 });
+      // Bílý terčík s mosazným středem na čelní straně.
+      const facing = wall.event.id.startsWith('left') ? 1 : -1;
+      const middle = (wall.a.y + wall.b.y) / 2;
+      const disc = (r: number, look: Material, lift: number) => {
+        const face = this.add(new CylinderGeometry(r, r, 0.02, 28).rotateZ(Math.PI / 2), look, false);
+        face.position.set(wall.a.x + facing * (wall.radius + lift), middle, 0.33);
+      };
+      disc(0.2, MATERIALS.rubber, 0.005);
+      disc(0.1, MATERIALS.brass, 0.018);
     }
   }
 
   private addBumpers(): void {
-    // Medúza: průsvitný zvon na mosazném límci.
-    const bell = new LatheGeometry(
-      [[0.4, 0.06], [0.5, 0], [0.56, 0.05], [0.53, 0.22], [0.45, 0.4], [0.32, 0.53], [0.16, 0.6], [0, 0.62]].map(
-        ([r, z]) => new Vector2(r, z),
-      ),
-      40,
-    ).rotateX(Math.PI / 2);
-    for (const bumper of BUMPERS) {
-      const ring = this.add(new TorusGeometry(bumper.radius - 0.07, 0.09, 12, 48), this.brass());
-      ring.position.set(bumper.x, bumper.y, 0.3);
-      const post = this.add(
-        new CylinderGeometry(0.4, 0.5, 0.42, 32).rotateX(Math.PI / 2),
-        new MeshStandardMaterial({ color: 0xf3fbff, roughness: 0.35 }),
-      );
-      post.position.set(bumper.x, bumper.y, 0.21);
-      const material = new MeshPhysicalMaterial({
-        color: BUMPER_COLORS[0],
-        emissive: BUMPER_COLORS[0],
-        roughness: 0.3,
-        clearcoat: 0.6,
-        envMapIntensity: 0.5,
-      });
-      const dome = this.add(bell, material);
-      dome.position.set(bumper.x, bumper.y, 0.4);
-      this.bumpers.push({ material, flash: 0, dome });
+    for (const { x, y, radius, kind } of BUMPERS) {
+      const { group, cap, material } = kind === 'jelly' ? jellyfish(radius) : urchin(radius);
+      group.position.set(x, y, 0);
+      const light = new PointLight(0xffffff, 2, 3.2, 1.6);
+      light.position.set(x, y, 1.15);
+      this.scene.add(group, light);
+      this.bumpers.push({ material, flash: 0, cap, light, colors: kind === 'jelly' ? BUMPER_COLORS : URCHIN_COLORS });
     }
   }
 
@@ -350,6 +392,13 @@ export class PinballView {
         new MeshStandardMaterial({ color: 0x103f5c, roughness: 0.35, metalness: 0.4 }),
       );
       top.position.z = 0.02;
+      for (const p of points) this.scene.add(post(p.x, p.y, 0.12));
+      const plastic = new Mesh(
+        slingPlastic(points),
+        new MeshPhysicalMaterial({ map: shellTexture(), roughness: 0.2, clearcoat: 1, side: DoubleSide }),
+      );
+      plastic.position.z = 0.49;
+      this.scene.add(plastic);
       const rubber = WALLS.filter((w) => w.look === 'rubber')[this.slings.length]!;
       const color = 0xff7e6b;
       const material = new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.15, roughness: 0.6 });
@@ -368,7 +417,7 @@ export class PinballView {
         const along = next.clone().sub(previous).setZ(0).normalize();
         return new Vector3(p.x + along.y * offset, p.y - along.x * offset, p.z + lift);
       });
-    const chrome = new MeshStandardMaterial({ color: 0xffdf9e, metalness: 1, roughness: 0.16, envMapIntensity: 2 });
+    const { chrome } = MATERIALS;
     for (const offset of [-0.3, 0.3]) {
       this.add(new TubeGeometry(new CatmullRomCurve3(side(offset, 0.26)), 260, 0.045, 8), chrome);
     }
@@ -396,6 +445,14 @@ export class PinballView {
     trough.computeVertexNormals();
     this.add(trough, glass, false).receiveShadow = false;
 
+    // Příčky drží koleje pohromadě.
+    const ties: BufferGeometry[] = [];
+    for (let i = 6; i < path.length - 4; i += 5) {
+      const tie = new CatmullRomCurve3([left[i]!, path[i]!.clone().setZ(path[i]!.z - 0.03), right[i]!]);
+      ties.push(new TubeGeometry(tie, 12, 0.026, 6));
+    }
+    this.add(mergeGeometries(ties), MATERIALS.brass);
+
     // Podpěry, ať koleje nevisí ve vzduchu.
     for (const i of [58, 88, 118]) {
       const p = path[i];
@@ -408,48 +465,46 @@ export class PinballView {
   private addHole(): void {
     const dark = new Mesh(new CircleGeometry(HOLE.radius, 40), new MeshBasicMaterial({ color: 0x02060d }));
     dark.position.set(HOLE.x, HOLE.y, 0.012);
-    this.scene.add(dark);
-    // Lodní okénko potopeného vraku.
-    const ring = this.add(new TorusGeometry(HOLE.radius + 0.07, 0.075, 12, 48), this.brass());
-    ring.position.set(HOLE.x, HOLE.y, 0.02);
-    const rivets = Array.from({ length: 8 }, (_, i) => {
-      const a = (i / 8) * Math.PI * 2;
-      const r = HOLE.radius + 0.07;
-      return new SphereGeometry(0.045, 10, 8).translate(HOLE.x + Math.cos(a) * r, HOLE.y + Math.sin(a) * r, 0.1);
-    });
-    this.add(mergeGeometries(rivets), this.brass());
+    const ship = wreck();
+    ship.position.set(HOLE.x, HOLE.y, 0);
+    ship.scale.setScalar(0.88);
+    this.scene.add(dark, ship);
   }
 
-  /** Batyskaf a skály v rozích za obloukem, jen pro radost. */
+  /** Útes za obloukem: ponorka, skály, korály a řasy. */
   private addDecor(): void {
-    const sub = new Group();
-    const paint = new MeshStandardMaterial({ color: 0xe8532f, roughness: 0.3, metalness: 0.3 });
-    const brass = this.brass();
-    const part = (geometry: BufferGeometry, material: Material, x: number, y: number, z: number) => {
-      const mesh = new Mesh(geometry, material);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = true;
-      sub.add(mesh);
-    };
-    part(new SphereGeometry(0.42, 28, 20).scale(1.35, 1, 1), paint, 0, 0, 0);
-    part(new CylinderGeometry(0.15, 0.19, 0.3, 20).rotateX(Math.PI / 2), paint, -0.05, 0, 0.45);
-    part(new TorusGeometry(0.17, 0.04, 10, 24).rotateX(Math.PI / 2), brass, 0.16, -0.38, 0.05);
-    part(
-      new SphereGeometry(0.15, 18, 12),
-      new MeshStandardMaterial({ color: 0xfff3b8, emissive: 0xffe28a, emissiveIntensity: 1.4 }),
-      0.16, -0.32, 0.05,
-    );
-    part(new BoxGeometry(0.06, 0.5, 0.5), brass, -0.6, 0, 0);
-    sub.position.set(0.45, 19.75, 1.2);
-    sub.rotation.z = -0.25;
-    this.scene.add(sub);
+    const { group, propeller } = submarine();
+    group.position.set(0.35, 19.6, 1.35);
+    group.rotation.z = -0.3;
+    group.scale.setScalar(1.1);
+    this.propeller = propeller;
+    this.scene.add(group);
 
-    const rock = new MeshStandardMaterial({ color: 0x3d6f86, roughness: 0.9, flatShading: true });
-    const polyp = new MeshStandardMaterial({ color: 0xff6f7d, roughness: 0.6 });
-    for (const [x, y, s] of [[9.7, 20.1, 0.55], [10.3, 19.4, 0.42], [9, 20.55, 0.32], [-0.2, 18.7, 0.36]] as const) {
-      this.add(new SphereGeometry(s, 7, 5), rock).position.set(x, y, 0.75);
-      this.add(new CylinderGeometry(0.05, 0.09, 0.6, 8).rotateX(Math.PI / 2), polyp).position.set(x + s * 0.4, y, 0.95 + s);
-      this.add(new CylinderGeometry(0.04, 0.08, 0.45, 8).rotateX(Math.PI / 2 - 0.4), polyp).position.set(x - s * 0.2, y, 0.9 + s);
+    const top = 0.75;
+    const place = (object: Mesh, x: number, y: number) => {
+      object.position.set(x, y, top);
+      this.scene.add(object);
+    };
+    for (const [x, y, size, seed] of [
+      [9.6, 20.2, 0.52, 1], [10.45, 19.3, 0.46, 2], [8.75, 20.75, 0.34, 3], [11.2, 17.6, 0.4, 4],
+      [-0.75, 18.1, 0.42, 5], [1.7, 20.75, 0.3, 6], [-1.2, 15.6, 0.34, 7], [11.4, 14.4, 0.3, 8],
+    ] as const) {
+      place(rock(size, seed), x, y);
+    }
+    for (const [x, y, height, color, seed] of [
+      [10.05, 19.85, 1.25, 0xff6680, 0], [9.2, 20.75, 0.95, 0xffa04a, 1], [10.95, 18.6, 1, 0xc66bff, 2],
+      [-0.5, 17.4, 0.95, 0xff7a5c, 3], [1.25, 20.95, 0.8, 0xffc34d, 4], [-0.95, 16.5, 0.8, 0xe45fa8, 5],
+      [11.1, 15.6, 0.85, 0xff6680, 6],
+    ] as const) {
+      place(coral(height, color, seed), x, y);
+    }
+    const green = new MeshStandardMaterial({ color: 0x46b06e, roughness: 0.75 });
+    for (const [x, y, height] of [
+      [8.3, 20.9, 1.1], [11.3, 19.5, 1.2], [-1.15, 17.3, 1.2], [2.2, 21, 0.9], [-0.95, 14.5, 1], [11.25, 13.2, 1.1],
+    ] as const) {
+      const weed = seaweed(height, 7, green);
+      this.weeds.push(weed);
+      place(weed, x, y);
     }
   }
 
@@ -469,7 +524,7 @@ export class PinballView {
       const a = outline[i]!;
       return capsuleGeometry({ a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, radius: 0.05 }, 0.1);
     });
-    this.add(mergeGeometries(trim), this.brass()).position.z = 0.65;
+    this.add(mergeGeometries(trim), MATERIALS.brass).position.z = 0.65;
     const title = this.add(
       new PlaneGeometry(4.8, 1.2),
       new MeshBasicMaterial({ map: titleTexture(), transparent: true, toneMapped: false }),
@@ -484,7 +539,7 @@ export class PinballView {
     const material = new MeshStandardMaterial({ color: 0x12303c, emissive: color, emissiveIntensity: 0.05, roughness: 0.4 });
     const light = this.add(new CircleGeometry(radius, 28), material, false);
     light.position.set(x, y, 0.014);
-    const ring = this.add(new TorusGeometry(radius, 0.022, 8, 32), this.brass(), false);
+    const ring = this.add(new TorusGeometry(radius, 0.022, 8, 32), MATERIALS.brass, false);
     ring.position.set(x, y, 0.014);
     return material;
   }
@@ -510,11 +565,16 @@ export class PinballView {
       new MeshStandardMaterial({ color: 0xfff4df, roughness: 0.3 }),
     );
     plate.position.z = 0.06;
-    const pin = new Mesh(new CylinderGeometry(0.1, 0.1, 0.56, 20).rotateX(Math.PI / 2), this.brass());
+    const pin = new Mesh(new CylinderGeometry(0.1, 0.1, 0.56, 20).rotateX(Math.PI / 2), MATERIALS.brass);
     pin.position.z = 0.28;
+    const stripe = new Mesh(
+      new ExtrudeGeometry(outline(-0.105), { depth: 0.02, bevelEnabled: false, curveSegments: 20 }),
+      new MeshStandardMaterial({ color: 0x1b8f94, roughness: 0.3, metalness: 0.3 }),
+    );
+    stripe.position.z = 0.475;
     const arm = new Group();
-    arm.add(rubber, plate, pin);
-    for (const mesh of [rubber, plate, pin]) mesh.castShadow = true;
+    arm.add(rubber, plate, stripe, pin);
+    for (const mesh of [rubber, plate, stripe, pin]) mesh.castShadow = mesh.receiveShadow = true;
     if (side < 0) arm.rotation.z = Math.PI;
     group.add(arm);
     const x = side > 0 ? 2.75 : DIVIDER_X - 2.75;
@@ -536,10 +596,24 @@ export class PinballView {
     group.add(head, rod, knob);
     this.scene.add(group);
 
-    const floor = this.add(new BoxGeometry(TABLE_W - DIVIDER_X, 0.1, 0.12), this.brass());
+    const floor = this.add(new BoxGeometry(TABLE_W - DIVIDER_X, 0.1, 0.12), MATERIALS.brass);
     floor.position.set((TABLE_W + DIVIDER_X) / 2, LANE_FLOOR - 0.75, 0.06);
     return group;
   }
+}
+
+/** Potištěný kryt praku: o kousek menší trojúhelník, na kterém textura vyplní celou plochu. */
+function slingPlastic(corners: readonly Vector2[]): ShapeGeometry {
+  const middle = corners.reduce((sum, p) => sum.add(p), new Vector2()).divideScalar(corners.length);
+  const geometry = new ShapeGeometry(new Shape(corners.map((p) => p.clone().lerp(middle, 0.14))));
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox!;
+  const points = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < points.count; i++) {
+    uv.setXY(i, (points.getX(i) - min.x) / (max.x - min.x), (points.getY(i) - min.y) / (max.y - min.y));
+  }
+  return geometry;
 }
 
 /** Stěna s kulatými konci vytažená do výšky. */
