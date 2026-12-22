@@ -1,0 +1,491 @@
+:root {
+  --face: #ece9d8;
+  --face-shadow: #aca899;
+  --luna: #0054e3;
+  --luna-dark: #0831d9;
+  --select: #316ac5;
+  font: 13px Tahoma, 'Segoe UI', Verdana, Geneva, sans-serif;
+  color: #000;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: #5a9e2a url('./assets/hills.svg') center bottom / cover;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* Ikona na ploše */
+
+#desktop-icon {
+  position: absolute;
+  top: 18px;
+  left: 14px;
+  width: 84px;
+  padding: 6px 2px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: #fff;
+  text-shadow: 1px 1px 2px #000;
+}
+
+#desktop-icon span {
+  padding: 1px 4px;
+}
+
+#desktop-icon:focus {
+  outline: none;
+}
+
+#desktop-icon:focus span {
+  background: var(--select);
+  outline: 1px dotted #fff;
+}
+
+/* Okno */
+
+#window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 330px;
+  min-height: 300px;
+  padding: 0 4px 4px;
+  resize: both;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--luna-dark), var(--luna) 4px, var(--luna) calc(100% - 4px), var(--luna-dark));
+  border-radius: 8px 8px 0 0;
+  box-shadow: 2px 4px 14px rgb(0 0 0 / 45%);
+}
+
+#window.maximized {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0;
+  resize: none;
+  border-radius: 0;
+}
+
+#title-bar,
+.xp-dialog header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 3px 1px 5px;
+  color: #fff;
+  user-select: none;
+  touch-action: none;
+  background: linear-gradient(
+    180deg,
+    #0997ff,
+    #0053ee 8%,
+    #0050ee 40%,
+    #0066ff 88%,
+    #0066ff 93%,
+    #005bff 95%,
+    #003dd7 96%,
+    #003dd7 100%
+  );
+}
+
+#title-bar {
+  margin: 0 -4px;
+}
+
+#window.maximized #title-bar {
+  margin: 0;
+}
+
+#title-bar h1,
+.xp-dialog h2 {
+  flex: 1;
+  margin: 0 0 0 3px;
+  overflow: hidden;
+  font: bold 13px 'Trebuchet MS', Tahoma, sans-serif;
+  text-shadow: 1px 1px #0f1089;
+  white-space: nowrap;
+}
+
+.caption-button {
+  position: relative;
+  flex: none;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  background: radial-gradient(circle at 90% 90%, #0054e9 0%, #2263d5 55%, #4479e4 70%, #a3bbec 90%, #fff 100%);
+}
+
+.caption-button.close {
+  background: radial-gradient(circle at 90% 90%, #cc4600 0%, #dc6527 55%, #cd7546 70%, #ffccb2 90%, #fff 100%);
+}
+
+.caption-button:hover {
+  filter: brightness(1.2);
+}
+
+.caption-button:active {
+  filter: brightness(0.85);
+}
+
+.caption-button:focus-visible {
+  outline: 2px solid #ffe27a;
+  outline-offset: 1px;
+}
+
+/* Větší dotyková plocha, než je vidět */
+@media (pointer: coarse) {
+  .caption-button {
+    margin-inline: 6px;
+  }
+
+  .caption-button::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+}
+
+.caption-button::before {
+  content: '';
+  position: absolute;
+}
+
+.caption-button.min::before {
+  left: 4px;
+  bottom: 4px;
+  width: 8px;
+  height: 3px;
+  background: #fff;
+}
+
+.caption-button.max::before {
+  inset: 4px;
+  border: 1px solid #fff;
+  border-top-width: 3px;
+}
+
+#window.maximized .caption-button.max::before {
+  inset: 7px 7px 3px 3px;
+  border-top-width: 2px;
+  box-shadow: 3px -3px 0 -1px var(--luna), 3px -3px 0 0 #fff;
+}
+
+.caption-button.close::before {
+  inset: 4px;
+  background:
+    linear-gradient(45deg, transparent 43%, #fff 43% 57%, transparent 57%),
+    linear-gradient(-45deg, transparent 43%, #fff 43% 57%, transparent 57%);
+}
+
+/* Nabídky */
+
+#menu-bar {
+  flex: none;
+  display: flex;
+  background: var(--face);
+  border-bottom: 1px solid #fff;
+  user-select: none;
+}
+
+.menu {
+  position: relative;
+}
+
+.menu-top {
+  padding: 3px 8px;
+  border: 0;
+  background: none;
+}
+
+.menu-top:hover,
+.menu-top:focus-visible,
+.menu-top[aria-expanded='true'] {
+  outline: none;
+  background: var(--select);
+  color: #fff;
+}
+
+.menu-popup {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  min-width: 190px;
+  padding: 2px;
+  background: #fff;
+  border: 1px solid var(--face-shadow);
+  box-shadow: 3px 3px 4px rgb(0 0 0 / 35%);
+}
+
+.menu-popup button {
+  display: flex;
+  justify-content: space-between;
+  gap: 28px;
+  width: 100%;
+  padding: 4px 14px 4px 20px;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.menu-popup kbd {
+  font: inherit;
+}
+
+.menu-popup button:focus {
+  outline: none;
+  background: var(--select);
+  color: #fff;
+}
+
+.menu-popup button[aria-disabled='true'] {
+  background: none;
+  color: var(--face-shadow);
+}
+
+.menu-popup hr {
+  margin: 3px 2px;
+  border: 0;
+  border-top: 1px solid var(--face-shadow);
+}
+
+/* Plocha a stavový řádek */
+
+#felt-holder {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #008000;
+}
+
+#felt {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#status-bar {
+  flex: none;
+  min-height: 22px;
+  padding: 3px 20px 3px 6px;
+  text-align: right;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+  background: var(--face);
+  border-top: 1px solid var(--face-shadow);
+}
+
+/* Dialogy */
+
+.xp-dialog {
+  width: max-content;
+  max-width: min(94vw, 480px);
+  max-height: 94vh;
+  padding: 0 3px 3px;
+  overflow: visible;
+  color: inherit;
+  background: var(--luna);
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  box-shadow: 2px 4px 14px rgb(0 0 0 / 45%);
+}
+
+.xp-dialog::backdrop {
+  background: none;
+}
+
+.xp-dialog header {
+  margin: 0 -3px;
+  border-radius: 8px 8px 0 0;
+}
+
+.xp-dialog form {
+  background: var(--face);
+}
+
+.dialog-body {
+  max-height: calc(94vh - 90px);
+  padding: 14px 14px 4px;
+  overflow: auto;
+  line-height: 1.45;
+}
+
+.dialog-body p,
+.dialog-body ul {
+  margin: 0 0 10px;
+}
+
+.dialog-body ul {
+  padding-left: 18px;
+}
+
+.dialog-body h3 {
+  margin: 0 0 4px;
+  font-size: inherit;
+}
+
+.dialog-body .big {
+  margin-bottom: 4px;
+  font-size: 22px;
+}
+
+.dialog-body .note {
+  color: #5a574a;
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 14px 14px;
+}
+
+.dialog-buttons [type='button'] {
+  margin-right: auto;
+}
+
+.xp-button {
+  min-width: 78px;
+  padding: 4px 12px;
+  background: linear-gradient(180deg, #fff, #ecebe5 86%, #d8d0c4);
+  border: 1px solid #003c74;
+  border-radius: 3px;
+}
+
+.xp-button:hover {
+  box-shadow: inset 0 0 0 2px #f9b43a;
+}
+
+.xp-button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #89adf0;
+}
+
+.xp-button:active {
+  background: #dcd8cb;
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.columns > * {
+  flex: 1 1 180px;
+}
+
+fieldset {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 12px 10px;
+  border: 1px solid #d0d0bf;
+  border-radius: 4px;
+}
+
+legend {
+  padding: 0 4px;
+  color: #0046d5;
+}
+
+fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+fieldset input {
+  margin: 0;
+}
+
+.backs {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.backs label {
+  padding: 4px;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.backs label:has(:checked) {
+  background: var(--select);
+}
+
+.backs label:has(:focus-visible) {
+  outline: 1px dotted #000;
+}
+
+.backs input {
+  position: absolute;
+  opacity: 0;
+}
+
+.backs canvas {
+  width: 84px;
+  height: auto;
+}
+
+.times table {
+  align-self: flex-start;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.times caption {
+  padding-bottom: 4px;
+  color: #0046d5;
+  text-align: left;
+}
+
+.times th,
+.times td {
+  padding: 2px 8px 2px 0;
+  font-weight: normal;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.times th {
+  border-bottom: 1px solid var(--face-shadow);
+}

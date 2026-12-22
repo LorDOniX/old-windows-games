@@ -1,0 +1,275 @@
+import { shuffledDeck } from './game/cards';
+import { Klondike, dealState, type KlondikeState } from './game/klondike';
+import { SCORE } from './game/scoring';
+import { Board } from './render/board';
+import { Cascade, fullFoundations } from './render/cascade';
+import { loadCourtImages } from './render/cardFaces';
+import { CardTextures } from './render/textures';
+import { formatTime, loadSettings, recordTime, saveSettings } from './settings';
+import { askCardBack, askDealAgain, askOptions, dialogOpen, showBestTimes, showHelp } from './ui/dialogs';
+import { byId } from './ui/dom';
+import { buildMenuBar } from './ui/menu';
+import { setupPointer } from './ui/pointer';
+import { Stopwatch } from './ui/stopwatch';
+import { setupWindow } from './ui/window';
+
+type Phase = 'playing' | 'celebrating' | 'demo' | 'over';
+
+const DEAL_STAGGER_MS = 14;
+const COLLECT_STAGGER_MS = 60;
+
+export class App {
+  private settings = loadSettings();
+  private game!: Klondike;
+  private phase: Phase = 'playing';
+  private clock = new Stopwatch();
+  /** Čas běží až od prvního tahu. */
+  private started = false;
+  private penalties = 0;
+  private readonly board: Board;
+  private readonly cascade: Cascade;
+  private readonly window: { hide(): void };
+  private readonly pointer: { cancel(): void };
+  private readonly status = byId('status-text');
+
+  static async create(): Promise<App> {
+    const courts = await loadCourtImages();
+    return new App(courts);
+  }
+
+  private constructor(courts: Awaited<ReturnType<typeof loadCourtImages>>) {
+    const canvas = byId<HTMLCanvasElement>('felt');
+    const board = new Board(canvas, new CardTextures(courts, this.settings.back));
+    this.board = board;
+    this.board.animated = this.settings.animations;
+    this.cascade = new Cascade(board);
+
+    this.window = setupWindow({
+      onMinimize: () => this.updateClock(),
+      onRestore: () => this.updateClock(),
+      onClose: () => this.deal(),
+    });
+    this.pointer = setupPointer(canvas, board, {
+      game: () => (this.phase === 'playing' ? this.game : null),
+      interrupt: () => this.interrupt(),
+      drawFromStock: () => this.play((g) => g.drawFromStock()),
+      flip: (column) => this.play((g) => g.flip(column)),
+      move: (from, index, to) => this.play((g) => g.move(from, index, to)),
+      sendToFoundation: (from) => this.play((g) => g.sendToFoundation(from)),
+      collect: () => this.collect(),
+      snapBack: () => board.sync(this.game, true),
+    });
+    this.buildMenus();
+    this.bindKeys();
+
+    const holder = canvas.parentElement!;
+    const fit = () => board.resize(holder.clientWidth, holder.clientHeight, devicePixelRatio);
+    fit();
+    new ResizeObserver(fit).observe(holder);
+    addEventListener('resize', fit);
+    document.addEventListener('visibilitychange', () => this.updateClock());
+
+    this.deal();
+    requestAnimationFrame(this.frame);
+  }
+
+  deal(state: KlondikeState = dealState(shuffledDeck())): void {
+    this.cascade.cancel();
+    this.pointer.cancel();
+    this.game = new Klondike(state, { draw: this.settings.draw, autoFlip: this.settings.autoFlip });
+    this.phase = 'playing';
+    this.clock = new Stopwatch();
+    this.started = false;
+    this.penalties = 0;
+    this.board.gatherAtStock();
+    const delays = new Map<number, number>();
+    for (let row = 0; row < 7; row++) {
+      for (const column of state.tableau) {
+        const card = column.cards[row];
+        if (card !== undefined) delays.set(card, delays.size * DEAL_STAGGER_MS);
+      }
+    }
+    this.board.sync(this.game, true, delays);
+    this.showStatus();
+  }
+
+  private readonly frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
+    if (this.cascade.running) {
+      this.cascade.frame(now);
+      return;
+    }
+    this.board.frame(now);
+    this.applyTimePenalties();
+    this.showStatus();
+    // Efekt začne, až poslední karta dojede na místo.
+    if (this.phase === 'playing' && this.game.isWon && !this.board.busy) this.celebrate();
+  };
+
+  private play(action: (game: Klondike) => unknown): void {
+    if (this.phase !== 'playing' || !action(this.game)) {
+      this.board.sync(this.game, true);
+      return;
+    }
+    this.started = true;
+    this.updateClock();
+    this.board.sync(this.game, true);
+  }
+
+  private collect(): void {
+    const sent = this.game.collect();
+    if (sent.length === 0) return;
+    this.started = true;
+    this.updateClock();
+    this.board.sync(this.game, true, new Map(sent.map((card, i) => [card, i * COLLECT_STAGGER_MS])));
+  }
+
+  private undo(): void {
+    if (!this.canUndo) return;
+    this.pointer.cancel();
+    this.game.undo();
+    this.board.sync(this.game, true);
+  }
+
+  private get canUndo(): boolean {
+    return this.phase === 'playing' && this.game.canUndo && !this.game.isWon;
+  }
+
+  private celebrate(): void {
+    this.phase = 'celebrating';
+    const { timed, draw } = this.settings;
+    const seconds = this.clock.seconds;
+    const bonus = timed ? this.game.finish(seconds) : 0;
+    const { score } = this.game;
+    const place = timed ? recordTime(draw, { seconds, score, date: new Date().toISOString() }) : null;
+    this.showStatus();
+
+    this.cascade.start(this.game.state.foundations, async () => {
+      this.phase = 'over';
+      const finished = this.game;
+      const again = await askDealAgain({ seconds: timed ? seconds : null, score, bonus, place });
+      if (this.game !== finished) return;
+      if (again) this.deal();
+      else this.board.invalidate();
+    });
+  }
+
+  /** Přehraje závěrečný efekt a pak vrátí rozehranou hru tak, jak byla. */
+  private demo(): void {
+    if (this.phase !== 'playing' || this.game.isWon) return;
+    this.pointer.cancel();
+    this.phase = 'demo';
+    this.updateClock();
+    const foundations = fullFoundations(this.game.state.foundations);
+    const empty = Array.from({ length: 7 }, () => ({ cards: [], down: 0 }));
+    const finished = new Klondike(
+      { stock: [], waste: [], wasteFan: 0, foundations, tableau: empty, recycles: 0 },
+      this.game.options,
+    );
+    this.board.sync(finished);
+    this.board.frame(performance.now());
+    this.cascade.start(foundations, () => {
+      this.phase = 'playing';
+      this.board.sync(this.game);
+      this.updateClock();
+    });
+  }
+
+  private interrupt(): boolean {
+    if (!this.cascade.running) return false;
+    this.cascade.stop();
+    return true;
+  }
+
+  private updateClock(): void {
+    const paused = this.phase !== 'playing' || this.game.isWon || document.hidden || byId('window').hidden;
+    if (this.started && !paused) this.clock.start();
+    else this.clock.pause();
+  }
+
+  private applyTimePenalties(): void {
+    if (!this.settings.timed || this.phase !== 'playing' || this.game.isWon) return;
+    const due = Math.floor(this.clock.seconds / SCORE.timePenaltyEvery);
+    for (; this.penalties < due; this.penalties++) this.game.applyTimePenalty();
+  }
+
+  private showStatus(): void {
+    const time = this.settings.timed ? `   Čas: ${formatTime(this.clock.seconds)}` : '';
+    const text = `Skóre: ${this.game.score}${time}`;
+    if (this.status.textContent !== text) this.status.textContent = text;
+  }
+
+  private async options(): Promise<void> {
+    const next = await askOptions(this.settings);
+    if (!next) return;
+    const redeal = next.draw !== this.settings.draw || next.timed !== this.settings.timed;
+    this.settings = next;
+    saveSettings(next);
+    this.board.animated = next.animations;
+    this.game.options.autoFlip = next.autoFlip;
+    if (redeal) this.deal();
+  }
+
+  private async chooseBack(): Promise<void> {
+    const back = await askCardBack(this.settings.back);
+    if (!back) return;
+    this.settings = { ...this.settings, back };
+    saveSettings(this.settings);
+    this.board.textures.setBack(back);
+    if (this.phase === 'playing') this.board.invalidate();
+  }
+
+  private buildMenus(): void {
+    const playing = () => this.phase === 'playing';
+    /** Dialogy se otevírají až po přerušení běžící animace. */
+    const calm = (open: () => unknown) => () => {
+      if (!this.interrupt()) open();
+    };
+    buildMenuBar(byId('menu-bar'), [
+      {
+        label: 'Hra',
+        items: [
+          { label: 'Rozdat', shortcut: 'F2', run: () => this.deal() },
+          'separator',
+          { label: 'Zpět', shortcut: 'Ctrl+Z', enabled: () => this.canUndo, run: () => this.undo() },
+          { label: 'Rub karet…', run: calm(() => this.chooseBack()) },
+          { label: 'Možnosti…', run: calm(() => this.options()) },
+          'separator',
+          { label: 'Nejlepší časy…', run: calm(showBestTimes) },
+          'separator',
+          {
+            label: 'Konec',
+            run: () => {
+              this.window.hide();
+              this.deal();
+            },
+          },
+        ],
+      },
+      {
+        label: 'Nápověda',
+        items: [
+          { label: 'Pravidla a ovládání…', shortcut: 'F1', run: calm(showHelp) },
+          { label: 'Předvést závěrečný efekt', shortcut: 'Alt+Shift+2', enabled: playing, run: () => this.demo() },
+        ],
+      },
+    ]);
+  }
+
+  private bindKeys(): void {
+    addEventListener('keydown', (e) => {
+      if (dialogOpen() || byId('window').hidden) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (e.key === 'F2') this.deal();
+      else if (this.cascade.running) {
+        if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+        this.cascade.stop();
+        return;
+      } else if (e.key === 'F1') void showHelp();
+      else if (mod && !e.shiftKey && e.key.toLowerCase() === 'z') this.undo();
+      else if (e.altKey && e.shiftKey && e.code === 'Digit2') this.demo();
+      else return;
+      e.preventDefault();
+    });
+  }
+}
