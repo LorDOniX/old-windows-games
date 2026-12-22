@@ -79,7 +79,7 @@ export class PinballGame {
   remaining: Map<Goal, number> | null = null;
   readonly litTargets = new Set<TargetId>();
   readonly litLanes = new Set<LaneId>();
-  message = 'Podrž mezerník a pusť kuličku';
+  message = 'Podrž mezerník nebo prst na stole a pusť';
   private saveLeft = 0;
   private tiltHeat = 0;
 

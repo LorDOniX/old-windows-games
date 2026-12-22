@@ -1,12 +1,12 @@
-# Solitaire a Hledání min
+# Solitaire, Hledání min a pinball Hlubina
 
-Dvě hry ve stylu Windows XP na jedné ploše. Vite, TypeScript a Three.js.
+Tři hry na jedné ploše ve stylu Windows XP. Vite, TypeScript a Three.js.
 
 ```sh
 npm install
 npm run dev      # vývojový server na http://localhost:5173
 npm run build    # kontrola typů a produkční sestavení do dist/
-npm test         # testy pravidel obou her
+npm test         # testy pravidel a fyziky
 ```
 
 Potřebuje Node 22.12 nebo novější.
@@ -46,15 +46,32 @@ Obtížnosti a meze vlastního pole jsou jako ve Windows XP: začátečník 9 ×
 pokročilý 16 × 16 se 40 a expert 30 × 16 s 99. První odkrytí nikdy nevybuchne.
 Nejlepší časy se ukládají pro každou obtížnost kromě vlastní.
 
+## Hlubina
+
+Vlastní 3D pinball s podmořským stolem. Stůl, výpravy, grafika i zvuky jsou původní.
+
+| Akce | Jak |
+| --- | --- |
+| Pálky | šipky vlevo a vpravo, nebo krajní klávesy spodní řady (Y/Z a pomlčka/lomítko) |
+| Odpal | podržet a pustit mezerník nebo šipku dolů |
+| Strčit do stolu | X, tečka, šipka nahoru |
+| Pauza, nová hra | P, F2 |
+| Myš a dotyk | levá a pravá půlka stolu jsou pálky, podržení odpaluje |
+
+Trefa do vraku spustí výpravu, splněná výprava zvedne hodnost. Fyzika běží v kroku 1 ms
+nezávisle na snímkové frekvenci. Rozložení stolu je celé v `src/pinball/table.ts`.
+
 ## Struktura
 
 - `src/solitaire` – Solitaire: `game` jsou pravidla a bodování, `render` scéna v Three.js
   a závěrečný efekt (`cascade.ts`), `app.ts` to spojuje
 - `src/mines` – Hledání min: `minefield.ts` jsou pravidla, `view.ts` a `sprites.ts` vykreslení
+- `src/pinball` – Hlubina: `table.ts` rozložení stolu, `physics.ts` kulička a pálky, `rules.ts` výpravy
+  a skóre, `view.ts` a `art.ts` vykreslení, `sound.ts` zvuky
 - `src/ui` – společná plocha, okna, nabídky, dialogy a nejlepší časy
 
 ## Grafika
 
 Figury, znaky a číslice vycházejí ze sady [Adriana Kennarda](https://www.me.uk/cards/)
 (CC0), převzaté z balíčku [@letele/playing-cards](https://github.com/letele/playing-cards).
-Ruby karet, miny, ikony a pozadí jsou vlastní, žádná grafika nepochází z Windows.
+Ruby karet, miny, pinball, ikony a pozadí jsou vlastní, žádná grafika nepochází z Windows.

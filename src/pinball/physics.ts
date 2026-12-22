@@ -30,7 +30,7 @@ const FLIP_DOWN_SPEED = 11;
 const FLIPPER_BOUNCE = 0.3;
 const HOLE_SECONDS = 1.3;
 const STUCK_SECONDS = 2.5;
-const LAUNCH = { min: 9, max: 33 };
+const LAUNCH = { min: 12, max: 33 };
 
 export interface Point3 {
   x: number;

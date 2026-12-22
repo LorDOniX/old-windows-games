@@ -1,6 +1,7 @@
 import { openDialog } from './dialog';
 import { el } from './dom';
 import { readStored, writeStored } from './storage';
+import { dataTable } from './table';
 
 export interface BestTime {
   seconds: number;
@@ -62,21 +63,12 @@ export class BestTimes<Level extends string | number> {
 
   private table(caption: string, times: readonly BestTime[]): HTMLElement {
     const headings = ['', 'Čas', ...(this.withScore ? ['Skóre'] : []), 'Datum'];
-    const body = el('tbody');
-    times.forEach((time, i) => {
-      const cells = [
-        `${i + 1}.`,
-        formatTime(time.seconds),
-        ...(this.withScore ? [String(time.score ?? 0)] : []),
-        new Date(time.date).toLocaleDateString('cs-CZ'),
-      ];
-      body.append(el('tr', {}, ...cells.map((textContent) => el('td', { textContent }))));
-    });
-    if (times.length === 0) {
-      const empty = el('td', { colSpan: headings.length, className: 'note', textContent: 'Zatím žádná dohraná hra.' });
-      body.append(el('tr', {}, empty));
-    }
-    const head = el('tr', {}, ...headings.map((h) => el('th', { textContent: h, scope: 'col' })));
-    return el('table', {}, el('caption', { textContent: caption }), el('thead', {}, head), body);
+    const rows = times.map((time, i) => [
+      `${i + 1}.`,
+      formatTime(time.seconds),
+      ...(this.withScore ? [String(time.score ?? 0)] : []),
+      new Date(time.date).toLocaleDateString('cs-CZ'),
+    ]);
+    return dataTable(caption, headings, rows);
   }
 }
