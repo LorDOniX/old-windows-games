@@ -1,5 +1,6 @@
 import './style.css';
 import freecellIcon from './assets/freecell.svg';
+import heartsIcon from './assets/hearts.svg';
 import minesIcon from './assets/mines.svg';
 import pinballIcon from './assets/pinball.svg';
 import solitaireIcon from './assets/solitaire.svg';
@@ -23,6 +24,12 @@ await setupDesktop([
     label: 'FreeCell',
     icon: freecellIcon,
     start: async () => expose('freecell', await (await import('./freecell/app')).FreeCellApp.create()),
+  },
+  {
+    id: 'hearts',
+    label: 'Srdce',
+    icon: heartsIcon,
+    start: async () => expose('srdce', await (await import('./hearts/app')).HeartsApp.create()),
   },
   {
     id: 'mines',
