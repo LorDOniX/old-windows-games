@@ -59,6 +59,16 @@ it('rampa kuličku převeze na levou vracečku', () => {
   expect(events.find((e) => e.type === 'inlane')).toBeDefined();
 });
 
+it('katapult v krajní dráze kuličku vrátí, ale jen jednou', () => {
+  const w = new World();
+  const drop = () => Object.assign(w, { x: 0.36, y: 4, vx: 0, vy: -3 });
+  drop();
+  expect(run(w, 400).filter((e) => e.type === 'kickback')).toHaveLength(1);
+  expect(w.y).toBeGreaterThan(4);
+  drop();
+  expect(run(w, 1500).at(-1)?.type).toBe('drain');
+});
+
 it('kulička nikdy neproletí stěnou a každá jednou propadne', () => {
   for (let round = 0; round < 12; round++) {
     const random = seeded(round + 1);

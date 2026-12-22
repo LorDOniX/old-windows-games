@@ -17,6 +17,7 @@ export type TableEvent =
   | { type: 'lane'; id: LaneId }
   | { type: 'inlane' }
   | { type: 'outlane' }
+  | { type: 'kickback'; index: number }
   | { type: 'orbit'; up: boolean }
   | { type: 'ramp' }
   | { type: 'hole' }
@@ -112,7 +113,7 @@ for (const [index, side] of [(p: Vec) => p, mirror].entries()) {
   wall(guide.map(side));
   const [top, corner, bottom] = SLING.map(side) as [Vec, Vec, Vec];
   wall([top, corner, bottom], { look: 'none' });
-  wall([top, bottom], { kick: 13, event: { type: 'sling', index }, look: 'rubber' });
+  wall([top, bottom], { kick: 11, event: { type: 'sling', index }, look: 'rubber' });
 }
 
 // Řady terčů na levé stěně a na přepážce.
@@ -156,6 +157,9 @@ export const RAMP_PATH: readonly (readonly [number, number, number])[] = [
   [1.25, 7.3, 0.4],
   [1.33, 6.3, 0],
 ];
+
+/** Katapulty na dně krajních drah: jednou za kuličku ji vystřelí zpátky. */
+export const KICKBACKS: readonly Vec[] = [v(0.36, 2.9), v(DIVIDER_X - 0.36, 2.9)];
 
 export const WALLS: readonly Wall[] = walls;
 

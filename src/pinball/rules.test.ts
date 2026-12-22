@@ -80,11 +80,11 @@ describe('kuličky', () => {
   it('krátce po vystřelení se propadlá kulička vrátí, potom ne', () => {
     const g = new PinballGame();
     hit(g, { type: 'launched' });
-    expect(g.handle({ type: 'drain' })).toBe('serve');
+    expect(g.handle({ type: 'drain' })).toBe('again');
     expect(g.ball).toBe(1);
     hit(g, { type: 'launched' });
     g.tick(60);
-    expect(g.handle({ type: 'drain' })).toBe('serve');
+    expect(g.handle({ type: 'drain' })).toBe('next');
     expect(g.ball).toBe(2);
   });
 
@@ -95,7 +95,7 @@ describe('kuličky', () => {
     hit(g, { type: 'drain' }, 2);
     expect(g.over).toBe(false);
     expect(g.score).toBe(score + bonus);
-    expect(g.handle({ type: 'drain' })).toBeNull();
+    expect(g.handle({ type: 'drain' })).toBe('next');
     expect(g.over).toBe(true);
     hit(g, EVENTS.ramp);
     expect(g.score).toBe(score + bonus);

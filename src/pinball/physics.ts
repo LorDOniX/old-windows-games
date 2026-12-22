@@ -7,6 +7,7 @@ import {
   FLIPPER,
   FLIPPERS,
   HOLE,
+  KICKBACKS,
   PLUNGER,
   RAMP_DIR,
   RAMP_ENTRY,
@@ -20,17 +21,18 @@ import {
 } from './table';
 
 export const STEP = 1 / 1000;
-const GRAVITY = 15;
-const MAX_SPEED = 38;
+const GRAVITY = 17;
+const MAX_SPEED = 40;
 /** Valivý odpor, podíl rychlosti za vteřinu. */
 const DRAG = 0.06;
 const BUMPER_KICK = 13;
-const FLIP_UP_SPEED = 21;
+const FLIP_UP_SPEED = 22.5;
 const FLIP_DOWN_SPEED = 11;
 const FLIPPER_BOUNCE = 0.3;
+const KICKBACK_SPEED = 25;
 const HOLE_SECONDS = 1.3;
 const STUCK_SECONDS = 2.5;
-const LAUNCH = { min: 12, max: 33 };
+const LAUNCH = { min: 13, max: 35 };
 
 export interface Point3 {
   x: number;
@@ -113,6 +115,8 @@ export class World {
   vy = 0;
   mode: BallMode = { kind: 'free' };
   readonly flippers = FLIPPERS.map((spec) => new Flipper(spec));
+  /** Které katapulty jsou nabité. */
+  readonly kickbacks = [true, true];
   private events: TableEvent[] = [];
   private inside = new Set<number>();
   private holeCooldown = 0;
@@ -121,6 +125,11 @@ export class World {
   private launchPending = false;
 
   constructor(private readonly random: () => number = Math.random) {}
+
+  /** Další kulička dostane oba katapulty znovu nabité. */
+  armKickbacks(): void {
+    this.kickbacks.fill(true);
+  }
 
   resetBall(): void {
     Object.assign(this, { x: PLUNGER.x, y: PLUNGER.y, z: 0, vx: 0, vy: 0, mode: { kind: 'free' } });
@@ -209,10 +218,20 @@ export class World {
     const impact = -approach;
     // Slabé nárazy nepruží, aby se kulička uklidnila a kutálela.
     let out = impact * (impact > 1 ? bounce : 0);
-    if (kick > 0 && impact > 0.3) out = Math.max(out, kick);
+    const kicked = kick > 0 && impact > 0.3;
+    if (kicked) out = Math.max(out, kick);
     this.vx += (impact + out) * nx;
     this.vy += (impact + out) * ny;
+    if (kicked) this.scatter();
     return impact;
+  }
+
+  /** Drobný rozptyl po odpálení, jinak by se kulička mohla zacyklit na stále stejné dráze. */
+  private scatter(): void {
+    const turn = (this.random() - 0.5) * 0.36;
+    const { vx, vy } = this;
+    this.vx = vx * Math.cos(turn) - vy * Math.sin(turn);
+    this.vy = vx * Math.sin(turn) + vy * Math.cos(turn);
   }
 
   private collideArch(): void {
@@ -267,6 +286,14 @@ export class World {
       }
       if (within) this.inside.add(i);
       else this.inside.delete(i);
+    });
+
+    KICKBACKS.forEach((at, index) => {
+      if (!this.kickbacks[index] || this.vy > 0 || this.y > at.y || Math.abs(this.x - at.x) > 0.4) return;
+      this.kickbacks[index] = false;
+      this.vx = 0;
+      this.vy = KICKBACK_SPEED;
+      this.events.push({ type: 'kickback', index });
     });
 
     const speed = Math.hypot(this.vx, this.vy);

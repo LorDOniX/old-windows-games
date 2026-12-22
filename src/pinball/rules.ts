@@ -47,6 +47,7 @@ const POINTS = {
   lanes: 15_000,
   inlane: 500,
   outlane: 2500,
+  kickback: 500,
   orbit: 5000,
   ramp: 7500,
   hole: 5000,
@@ -137,8 +138,11 @@ export class PinballGame {
     for (const id of moved) this.litLanes.add(id);
   }
 
-  /** Vrací, co má stůl udělat s kuličkou po jejím propadnutí. */
-  handle(event: TableEvent): 'serve' | null {
+  /**
+   * Po propadnutí kuličky vrací, co dál: 'again' hraje stejný hráč znovu, 'next' je na řadě
+   * další hráč. Po poslední kuličce vrací také 'next' a nastaví `over`.
+   */
+  handle(event: TableEvent): 'again' | 'next' | null {
     if (this.over) return null;
     if (event.type === 'drain') return this.drain();
     if (event.type === 'launched') {
@@ -233,11 +237,11 @@ export class PinballGame {
     }
   }
 
-  private drain(): 'serve' | null {
+  private drain(): 'again' | 'next' {
     if (this.saving) {
       this.saveLeft = 0;
       this.say('Kulička zachráněna', 'save');
-      return 'serve';
+      return 'again';
     }
     const bonus = this.tilted ? 0 : this.bonus * this.multiplier;
     this.score += bonus;
@@ -251,16 +255,16 @@ export class PinballGame {
     if (this.extraBalls > 0) {
       this.extraBalls--;
       this.say(`Hraješ kuličku navíc${bonusText}`, 'drain');
-      return 'serve';
+      return 'again';
     }
     if (this.ball === BALLS) {
       this.over = true;
       this.say(`Konec hry${bonusText}`, 'over');
-      return null;
+      return 'next';
     }
     this.ball++;
     this.say(`Kulička ${this.ball} ze ${BALLS}${bonusText}`, 'drain');
-    return 'serve';
+    return 'next';
   }
 
   private add(points: number): void {
