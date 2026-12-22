@@ -9,6 +9,7 @@ export class Panel {
   private readonly best = el('span');
   private readonly ball = el('span');
   private readonly rank = el('span');
+  private readonly others = el('div', { className: 'pb-players' });
   private readonly message = el('p', { className: 'pb-message' });
   private readonly mission = el('strong');
   private readonly goals = el('span');
@@ -23,14 +24,15 @@ export class Panel {
     this.element = el(
       'aside',
       { className: 'pb-panel' },
-      el('div', { className: 'pb-block' }, this.score, row('Nejlepší', this.best), row('Kulička', this.ball), row('Hodnost', this.rank)),
+      el('div', { className: 'pb-block' }, this.score, row('Nejlepší', this.best), row('Kulička', this.ball), row('Hodnost', this.rank), this.others),
       el('div', { className: 'pb-block pb-mission' }, this.mission, this.goals),
       this.message,
       el('div', { className: 'pb-gauge' }, el('div', { className: 'pb-scale' }, this.marker), this.depth),
     );
   }
 
-  update(game: PinballGame, best: number): void {
+  update(games: readonly PinballGame[], current: number, best: number): void {
+    const game = games[current]!;
     const set = (node: HTMLElement, text: string) => {
       if (node.textContent !== text) node.textContent = text;
     };
@@ -38,6 +40,8 @@ export class Panel {
     set(this.best, Math.max(best, game.score).toLocaleString('cs-CZ'));
     set(this.ball, `${game.ball} ze 3${game.extraBalls > 0 ? ` + ${game.extraBalls}` : ''}`);
     set(this.rank, game.rank);
+    const scores = games.map((g, i) => `${i === current ? '▸ ' : ''}Hráč ${i + 1}\t${g.score.toLocaleString('cs-CZ')}`);
+    set(this.others, games.length > 1 ? scores.join('\n') : '');
     set(this.mission, game.remaining ? `Výprava: ${game.expedition.name}` : 'Bez výpravy');
     set(this.goals, game.goalText);
     set(this.message, game.message);

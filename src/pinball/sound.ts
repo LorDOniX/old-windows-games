@@ -1,3 +1,4 @@
+import { Music } from './music';
 import type { Moment } from './rules';
 import type { TableEvent } from './table';
 
@@ -8,17 +9,27 @@ export class Sound {
   enabled = true;
   private context: AudioContext | null = null;
   private output: GainNode | null = null;
+  private music: Music | null = null;
 
   /** Prohlížeč pustí zvuk až po prvním stisku, proto se volá z ovládání. */
   unlock(): void {
-    if (!this.enabled) return;
     if (!this.context) {
       this.context = new AudioContext();
       this.output = this.context.createGain();
       this.output.gain.value = 0.25;
       this.output.connect(this.context.destination);
+      const quiet = this.context.createGain();
+      quiet.gain.value = 0.4;
+      quiet.connect(this.output);
+      this.music = new Music(this.context, quiet);
     }
     if (this.context.state === 'suspended') void this.context.resume();
+  }
+
+  /** Hudba hraje, jen když se opravdu hraje. */
+  playMusic(on: boolean): void {
+    if (on) this.music?.start();
+    else this.music?.stop();
   }
 
   flipper(up: boolean): void {
@@ -49,6 +60,9 @@ export class Sound {
         break;
       case 'ramp':
         this.arpeggio([440, 554, 659, 880], 0.06);
+        break;
+      case 'kickback':
+        this.tone('sawtooth', 110, 520, 0.22, 0.5);
         break;
       case 'hole':
         this.tone('sine', 420, 80, 0.7, 0.8);

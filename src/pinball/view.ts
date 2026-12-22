@@ -33,6 +33,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, playfieldTexture, titleTexture } from './art';
 import { RAMP, type World } from './physics';
+import { RETRO_HEIGHT, RetroPass } from './retro';
 import type { PinballGame } from './rules';
 import {
   ARCH,
@@ -42,6 +43,7 @@ import {
   DIVIDER_X,
   FLIPPER,
   HOLE,
+  KICKBACKS,
   LANE_FLOOR,
   LANE_POSTS,
   PLUNGER,
@@ -80,6 +82,10 @@ export class PinballView {
   private readonly arrows: Record<'orbit' | 'ramp' | 'hole', MeshStandardMaterial>;
   private readonly saveLight: MeshStandardMaterial;
   private readonly multipliers: MeshStandardMaterial[] = [];
+  private readonly kickbacks: MeshStandardMaterial[];
+  private readonly retroPass = new RetroPass();
+  private retro = false;
+  private size = { width: 0, height: 0, pixelRatio: 1 };
   private shake = new Vector2();
 
   constructor(canvas: HTMLCanvasElement) {
@@ -111,6 +117,7 @@ export class PinballView {
       hole: this.insert(HOLE.x - 0.75, HOLE.y - 0.6, 0.18, 0xffd278),
     };
     this.saveLight = this.insert(CENTER_X, 1.45, 0.24, 0x8affc8);
+    this.kickbacks = KICKBACKS.map(({ x, y }) => this.insert(x, y, 0.16, 0xff8d6b));
     for (let i = 0; i < 3; i++) {
       this.lanes.push(this.insert((LANE_POSTS[i]! + LANE_POSTS[i + 1]!) / 2, 16.6, 0.24, 0x9dfff0));
     }
@@ -128,10 +135,19 @@ export class PinballView {
 
   resize(width: number, height: number, pixelRatio: number): void {
     if (width < 1 || height < 1) return;
-    this.renderer.setPixelRatio(Math.min(2, pixelRatio));
+    this.size = { width, height, pixelRatio };
+    this.renderer.setPixelRatio(this.retro ? Math.min(1, RETRO_HEIGHT / height) : Math.min(2, pixelRatio));
     this.renderer.setSize(width, height, false);
+    const { width: w, height: h } = this.renderer.domElement;
+    if (this.retro) this.retroPass.resize(w, h);
     this.camera.aspect = width / height;
     this.fitCamera();
+  }
+
+  setRetro(on: boolean): void {
+    this.retro = on;
+    this.renderer.domElement.classList.toggle('retro', on);
+    this.resize(this.size.width, this.size.height, this.size.pixelRatio);
   }
 
   flashBumper(index: number): void {
@@ -182,12 +198,14 @@ export class PinballView {
     for (const goal of ['orbit', 'ramp', 'hole'] as const) {
       this.arrows[goal].emissiveIntensity = game.wants(goal) && blink ? 2.6 : 0.08;
     }
+    this.kickbacks.forEach((light, i) => (light.emissiveIntensity = world.kickbacks[i] ? 1.8 : 0.05));
     this.saveLight.emissiveIntensity = game.saving ? (blink ? 2.6 : 1) : 0.05;
     this.multipliers.forEach((light, i) => (light.emissiveIntensity = game.multiplier > i + 1 ? 2.2 : 0.06));
 
     this.shake.multiplyScalar(Math.exp(-dt * 9));
     this.scene.position.set(this.shake.x, this.shake.y, 0);
-    this.renderer.render(this.scene, this.camera);
+    if (this.retro) this.retroPass.render(this.renderer, this.scene, this.camera);
+    else this.renderer.render(this.scene, this.camera);
   }
 
   /** Nejbližší pohled, do kterého se vejde celý stůl. */

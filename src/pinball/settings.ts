@@ -2,6 +2,7 @@ import { el } from '../ui/dom';
 import { openDialog } from '../ui/dialog';
 import { dataTable } from '../ui/table';
 import { readStored, writeStored } from '../ui/storage';
+import { DEFAULT_KEYS, type KeyMap } from './keys';
 import { RANKS } from './rules';
 
 export interface HighScore {
@@ -11,12 +12,27 @@ export interface HighScore {
   date: string;
 }
 
-const SOUND_KEY = 'pinball.sound';
+export interface PinballSettings {
+  sound: boolean;
+  music: boolean;
+  /** Nízké rozlišení a omezená paleta. */
+  retro: boolean;
+  players: number;
+  keys: KeyMap;
+}
+
+export const MAX_PLAYERS = 4;
+const SETTINGS_KEY = 'pinball.settings';
 const SCORES_KEY = 'pinball.highScores';
 const MAX_SCORES = 10;
 
-export const loadSound = (): boolean => readStored(SOUND_KEY) !== false;
-export const saveSound = (on: boolean): void => writeStored(SOUND_KEY, on);
+export function loadSettings(): PinballSettings {
+  const defaults: PinballSettings = { sound: true, music: true, retro: true, players: 1, keys: DEFAULT_KEYS };
+  const stored = readStored(SETTINGS_KEY) as Partial<PinballSettings> | null;
+  return { ...defaults, ...stored, keys: { ...DEFAULT_KEYS, ...stored?.keys } };
+}
+
+export const saveSettings = (settings: PinballSettings): void => writeStored(SETTINGS_KEY, settings);
 
 const loadScores = (): HighScore[] => (readStored(SCORES_KEY) as HighScore[] | null) ?? [];
 

@@ -4,10 +4,19 @@ import { el } from '../ui/dom';
 import { buildMenuBar } from '../ui/menu';
 import { XpWindow } from '../ui/window';
 import { askPlayAgain, showHelp } from './dialogs';
+import { actionFor, askKeys, type Action } from './keys';
 import { Panel } from './panel';
 import { STEP, World } from './physics';
 import { PinballGame } from './rules';
-import { bestScore, loadSound, recordScore, saveSound, showHighScores } from './settings';
+import {
+  MAX_PLAYERS,
+  bestScore,
+  loadSettings,
+  recordScore,
+  saveSettings,
+  showHighScores,
+  type PinballSettings,
+} from './settings';
 import { Sound } from './sound';
 import type { TableEvent } from './table';
 import { PinballView } from './view';
@@ -17,25 +26,13 @@ const CHARGE_SECONDS = 1.1;
 const MAX_FRAME = 0.05;
 const NUDGE = 3.2;
 
-type Action = 'left' | 'right' | 'plunger' | 'nudgeLeft' | 'nudgeRight' | 'nudgeUp';
-
-/** Podle polohy klávesy, takže nezáleží na české nebo anglické klávesnici. */
-const KEYS: Record<string, Action> = {
-  KeyZ: 'left',
-  ArrowLeft: 'left',
-  Slash: 'right',
-  ArrowRight: 'right',
-  Space: 'plunger',
-  ArrowDown: 'plunger',
-  KeyX: 'nudgeLeft',
-  Period: 'nudgeRight',
-  ArrowUp: 'nudgeUp',
-};
-
 export class PinballApp {
   readonly window: XpWindow;
   private world = new World();
-  private game!: PinballGame;
+  private settings = loadSettings();
+  /** Každý hráč má vlastní partii, na stole je vždy jen jedna kulička. */
+  private games: PinballGame[] = [];
+  private current = 0;
   private readonly view: PinballView;
   private readonly panel = new Panel();
   private readonly sound = new Sound();
@@ -50,7 +47,7 @@ export class PinballApp {
   private clock = 0;
 
   constructor() {
-    this.sound.enabled = loadSound();
+    this.sound.enabled = this.settings.sound;
     const canvas = el('canvas', { className: 'pb-canvas' });
     canvas.setAttribute('aria-label', 'Pinballový stůl');
     this.view = new PinballView(canvas);
@@ -71,6 +68,7 @@ export class PinballApp {
 
     const fit = () => this.view.resize(holder.clientWidth, holder.clientHeight, devicePixelRatio);
     fit();
+    this.view.setRetro(this.settings.retro);
     new ResizeObserver(() => {
       fit();
       this.draw(0);
@@ -81,10 +79,19 @@ export class PinballApp {
   }
 
   restart(): void {
-    this.game = new PinballGame((moment) => this.sound.moment(moment));
+    this.games = Array.from(
+      { length: this.settings.players },
+      () => new PinballGame((moment) => this.sound.moment(moment)),
+    );
+    this.current = 0;
     this.world.resetBall();
+    this.world.armKickbacks();
     this.charge = 0;
     this.userPaused = false;
+  }
+
+  private get game(): PinballGame {
+    return this.games[this.current]!;
   }
 
   private get running(): boolean {
@@ -97,6 +104,7 @@ export class PinballApp {
     this.lastTime = now;
     if (!this.window.visible) return;
     const idle = !this.running;
+    this.sound.playMusic(!idle && this.settings.music);
     this.paused.hidden = !idle || this.game.over;
     if (!idle) this.advance(dt);
     this.draw(idle ? 0 : dt);
@@ -134,22 +142,43 @@ export class PinballApp {
     else if (event.type === 'sling') this.view.flashSling(event.index);
     else if (event.type === 'target') this.view.flashTarget(event.id);
     if (!this.game.tilted) this.sound.event(event);
-    if (this.game.handle(event) === 'serve') this.world.resetBall();
-    else if (this.game.over) void this.finish();
+    const next = this.game.handle(event);
+    if (!next) return;
+    if (next === 'next') {
+      this.world.armKickbacks();
+      if (!this.passTurn()) {
+        void this.finish();
+        return;
+      }
+    }
+    this.world.resetBall();
+  }
+
+  /** Předá stůl dalšímu hráči, který ještě hraje. Vrací false, když už dohráli všichni. */
+  private passTurn(): boolean {
+    const count = this.games.length;
+    for (let i = 1; i <= count; i++) {
+      const index = (this.current + i) % count;
+      if (this.games[index]!.over) continue;
+      this.current = index;
+      if (count > 1) this.game.message = `Hraje hráč ${index + 1}, kulička ${this.game.ball}`;
+      return true;
+    }
+    return false;
   }
 
   private async finish(): Promise<void> {
-    const { game } = this;
+    const { games } = this;
     this.releaseAll();
-    const place = recordScore(game.score, game.completed);
+    const places = games.map((g) => recordScore(g.score, g.completed)).filter((p) => p !== null);
     this.best = bestScore();
-    const again = await askPlayAgain(game, place);
-    if (again && this.game === game) this.restart();
+    const again = await askPlayAgain(games, places.length ? Math.min(...places) : null);
+    if (again && this.games === games) this.restart();
   }
 
   private draw(dt: number): void {
     this.view.draw(this.world, this.game, this.charge, this.clock, dt);
-    this.panel.update(this.game, this.best);
+    this.panel.update(this.games, this.current, this.best);
   }
 
   private press(source: string, action: Action): void {
@@ -180,14 +209,14 @@ export class PinballApp {
   private bindKeys(): void {
     addEventListener('keydown', (e) => {
       if (dialogOpen() || !this.window.active || e.ctrlKey || e.metaKey || e.altKey) return;
-      const action = KEYS[e.code];
+      const action = actionFor(this.settings.keys, e.code);
       // Otevřená nabídka si šipky a mezerník nechává pro sebe.
       if (action && (e.target as Element).closest?.('.menu-bar')) return;
       if (action) {
         if (!e.repeat) this.press(e.code, action);
       } else if (e.key === 'F2') this.restart();
       else if (e.key === 'F3' || e.code === 'KeyP') this.togglePause();
-      else if (e.key === 'F1') void showHelp();
+      else if (e.key === 'F1') void showHelp(this.settings.keys);
       else return;
       e.preventDefault();
     });
@@ -209,6 +238,11 @@ export class PinballApp {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  private change(settings: Partial<PinballSettings>): void {
+    this.settings = { ...this.settings, ...settings };
+    saveSettings(this.settings);
+  }
+
   private buildMenus(): void {
     buildMenuBar(this.window.menuBar, [
       {
@@ -223,15 +257,47 @@ export class PinballApp {
             run: () => this.togglePause(),
           },
           'separator',
-          {
-            label: 'Zvuk',
-            checked: () => this.sound.enabled,
+          ...Array.from({ length: MAX_PLAYERS }, (_, i) => ({
+            label: i === 0 ? '1 hráč' : `${i + 1} hráči`,
+            checked: () => this.settings.players === i + 1,
             run: () => {
-              this.sound.enabled = !this.sound.enabled;
-              saveSound(this.sound.enabled);
+              this.change({ players: i + 1 });
+              this.restart();
+            },
+          })),
+          'separator',
+          {
+            label: 'Zvuky',
+            checked: () => this.settings.sound,
+            run: () => {
+              this.change({ sound: !this.settings.sound });
+              this.sound.enabled = this.settings.sound;
+            },
+          },
+          {
+            label: 'Hudba',
+            checked: () => this.settings.music,
+            run: () => {
+              this.change({ music: !this.settings.music });
               this.sound.unlock();
             },
           },
+          {
+            label: 'Dobová grafika',
+            checked: () => this.settings.retro,
+            run: () => {
+              this.change({ retro: !this.settings.retro });
+              this.view.setRetro(this.settings.retro);
+            },
+          },
+          {
+            label: 'Klávesy…',
+            run: async () => {
+              const keys = await askKeys(this.settings.keys);
+              if (keys) this.change({ keys });
+            },
+          },
+          'separator',
           { label: 'Nejlepší skóre…', run: () => void showHighScores() },
           'separator',
           {
@@ -243,7 +309,7 @@ export class PinballApp {
           },
         ],
       },
-      { label: 'Nápověda', items: [{ label: 'Pravidla a ovládání…', shortcut: 'F1', run: () => void showHelp() }] },
+      { label: 'Nápověda', items: [{ label: 'Pravidla a ovládání…', shortcut: 'F1', run: () => void showHelp(this.settings.keys) }] },
     ]);
   }
 }

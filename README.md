@@ -58,6 +58,9 @@ Vlastní 3D pinball s podmořským stolem. Stůl, výpravy, grafika i zvuky jsou
 | Pauza, nová hra | P, F2 |
 | Myš a dotyk | levá a pravá půlka stolu jsou pálky, podržení odpaluje |
 
+Klávesy jdou změnit v nabídce Hra. Hrát může až čtveřice hráčů, kteří se střídají po kuličce.
+Dobová grafika (`retro.ts`) kreslí v nízkém rozlišení s malou paletou a dá se vypnout.
+
 Trefa do vraku spustí výpravu, splněná výprava zvedne hodnost. Fyzika běží v kroku 1 ms
 nezávisle na snímkové frekvenci. Rozložení stolu je celé v `src/pinball/table.ts`.
 
@@ -67,7 +70,7 @@ nezávisle na snímkové frekvenci. Rozložení stolu je celé v `src/pinball/ta
   a závěrečný efekt (`cascade.ts`), `app.ts` to spojuje
 - `src/mines` – Hledání min: `minefield.ts` jsou pravidla, `view.ts` a `sprites.ts` vykreslení
 - `src/pinball` – Hlubina: `table.ts` rozložení stolu, `physics.ts` kulička a pálky, `rules.ts` výpravy
-  a skóre, `view.ts` a `art.ts` vykreslení, `sound.ts` zvuky
+  a skóre, `view.ts` a `art.ts` vykreslení, `sound.ts` a `music.ts` zvuky a hudba
 - `src/ui` – společná plocha, okna, nabídky, dialogy a nejlepší časy
 
 ## Grafika

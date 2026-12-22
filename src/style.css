@@ -362,6 +362,29 @@ button {
   -webkit-touch-callout: none;
 }
 
+.pb-canvas.retro {
+  image-rendering: pixelated;
+}
+
+.pb-players {
+  margin-top: 4px;
+  padding-top: 4px;
+  white-space: pre;
+  tab-size: 18;
+  border-top: 1px solid #2d7f8c;
+}
+
+.pb-players:empty {
+  display: none;
+}
+
+.pb-key {
+  display: grid;
+  grid-template-columns: 120px 200px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
 .pb-paused {
   position: absolute;
   top: 45%;
