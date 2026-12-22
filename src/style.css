@@ -273,7 +273,8 @@ button {
   justify-content: space-between;
   gap: 28px;
   width: 100%;
-  padding: 4px 14px 4px 20px;
+  position: relative;
+  padding: 4px 14px 4px 22px;
   border: 0;
   background: none;
   white-space: nowrap;
@@ -293,6 +294,12 @@ button {
 .menu-popup button[aria-disabled='true'] {
   background: none;
   color: var(--face-shadow);
+}
+
+.menu-popup button[aria-checked='true']::before {
+  content: '✓';
+  position: absolute;
+  left: 7px;
 }
 
 .menu-popup hr {
@@ -316,6 +323,13 @@ button {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.minefield {
+  display: block;
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -468,6 +482,24 @@ fieldset label {
 
 fieldset input {
   margin: 0;
+}
+
+.numbers {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.numbers label {
+  display: grid;
+  grid-template-columns: 60px 76px;
+  align-items: center;
+}
+
+.numbers input {
+  padding: 3px 4px;
+  font: inherit;
+  border: 1px solid #7f9db9;
 }
 
 .backs {

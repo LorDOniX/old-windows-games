@@ -1,4 +1,5 @@
 import './style.css';
+import minesIcon from './assets/mines.svg';
 import solitaireIcon from './assets/solitaire.svg';
 import { setupDesktop } from './ui/desktop';
 
@@ -14,5 +15,11 @@ await setupDesktop([
     label: 'Solitaire',
     icon: solitaireIcon,
     start: async () => expose('solitare', await (await import('./solitaire/app')).SolitaireApp.create()),
+  },
+  {
+    id: 'mines',
+    label: 'Hledání min',
+    icon: minesIcon,
+    start: async () => expose('miny', new (await import('./mines/app')).MinesApp()),
   },
 ]);

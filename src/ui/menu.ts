@@ -4,6 +4,8 @@ export interface MenuItem {
   label: string;
   shortcut?: string;
   enabled?: () => boolean;
+  /** Položky s touto funkcí se zatrhávají. */
+  checked?: () => boolean;
   run: () => void;
 }
 
@@ -30,7 +32,9 @@ export function buildMenuBar(bar: HTMLElement, menus: Menu[]): void {
     if (index < 0) return;
     menus[index]!.items.forEach((item, i) => {
       if (item === 'separator') return;
-      popups[index]!.children[i]!.setAttribute('aria-disabled', String(!(item.enabled?.() ?? true)));
+      const button = popups[index]!.children[i]!;
+      button.setAttribute('aria-disabled', String(!(item.enabled?.() ?? true)));
+      if (item.checked) button.setAttribute('aria-checked', String(item.checked()));
     });
     if (focusFirst) itemsOf(index)[0]?.focus();
   };
@@ -52,7 +56,7 @@ export function buildMenuBar(bar: HTMLElement, menus: Menu[]): void {
       }
       const button = el('button', { type: 'button' }, el('span', { textContent: item.label }));
       if (item.shortcut) button.append(el('kbd', { textContent: item.shortcut }));
-      button.setAttribute('role', 'menuitem');
+      button.setAttribute('role', item.checked ? 'menuitemcheckbox' : 'menuitem');
       button.addEventListener('pointerenter', () => button.focus());
       button.addEventListener('click', () => {
         if (button.getAttribute('aria-disabled') === 'true') return;

@@ -1,17 +1,17 @@
-# Solitaire
+# Solitaire a Hledání min
 
-Klondike ve stylu Solitaire z Windows XP. Vite, TypeScript a Three.js.
+Dvě hry ve stylu Windows XP na jedné ploše. Vite, TypeScript a Three.js.
 
 ```sh
 npm install
 npm run dev      # vývojový server na http://localhost:5173
 npm run build    # kontrola typů a produkční sestavení do dist/
-npm test         # testy pravidel a bodování
+npm test         # testy pravidel obou her
 ```
 
 Potřebuje Node 22.12 nebo novější.
 
-## Ovládání
+## Solitaire
 
 | Akce | Jak |
 | --- | --- |
@@ -26,22 +26,35 @@ Potřebuje Node 22.12 nebo novější.
 Jakmile jsou odkryté všechny karty a balíček je prázdný, je vyhráno: čas se zastaví a zbylé
 karty samy odletí na cílová místa.
 
-## Skóre na čas
+### Skóre na čas
 
 Bodování odpovídá standardnímu bodování z Windows: každých 10 vteřin stojí 2 body
 a za dohrání je bonus `700 000 / počet vteřin` (hra pod 30 vteřin bonus nemá).
 Čas běží od prvního tahu a zastaví se při minimalizaci okna nebo přepnutí panelu.
 Deset nejlepších časů pro každý způsob tažení se ukládá do `localStorage`.
 
+## Hledání min
+
+| Akce | Jak |
+| --- | --- |
+| Odkrýt políčko | levé tlačítko |
+| Vlajka, otazník, zrušit | pravé tlačítko, Ctrl + klik, na dotyku podržení |
+| Odkrýt okolí čísla | dvojklik, obě tlačítka naráz, prostřední tlačítko nebo Shift + klik |
+| Nová hra | smajlík nebo F2 |
+
+Obtížnosti a meze vlastního pole jsou jako ve Windows XP: začátečník 9 × 9 s 10 minami,
+pokročilý 16 × 16 se 40 a expert 30 × 16 s 99. První odkrytí nikdy nevybuchne.
+Nejlepší časy se ukládají pro každou obtížnost kromě vlastní.
+
 ## Struktura
 
-- `src/game` – pravidla, bodování a undo, bez závislosti na vykreslování
-- `src/render` – scéna v Three.js, kreslení karet a závěrečný efekt (`cascade.ts`)
-- `src/ui` – okno, nabídky, dialogy a ovládání myší
-- `src/app.ts` – spojuje hru, scénu a rozhraní
+- `src/solitaire` – Solitaire: `game` jsou pravidla a bodování, `render` scéna v Three.js
+  a závěrečný efekt (`cascade.ts`), `app.ts` to spojuje
+- `src/mines` – Hledání min: `minefield.ts` jsou pravidla, `view.ts` a `sprites.ts` vykreslení
+- `src/ui` – společná plocha, okna, nabídky, dialogy a nejlepší časy
 
-## Grafika karet
+## Grafika
 
 Figury, znaky a číslice vycházejí ze sady [Adriana Kennarda](https://www.me.uk/cards/)
 (CC0), převzaté z balíčku [@letele/playing-cards](https://github.com/letele/playing-cards).
-Ruby karet, ikona a pozadí jsou vlastní, žádná grafika nepochází z Windows.
+Ruby karet, miny, ikony a pozadí jsou vlastní, žádná grafika nepochází z Windows.
