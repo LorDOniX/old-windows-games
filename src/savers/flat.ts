@@ -1,6 +1,6 @@
 import { TAU, between, flatSaver, pick, type SaverFactory } from './saver';
 
-export const blank: SaverFactory = flatSaver(() => () => {});
+export const blank: SaverFactory<'blank'> = flatSaver(() => () => {});
 
 const WINDOW_COLORS = ['#ff4b3e', '#5ad24b', '#3f8cff', '#ffd23e', '#ff7de0', '#4be3e3', '#ffffff'];
 
@@ -14,7 +14,7 @@ interface FlyingWindow {
 }
 
 /** Létající okna: vlající okna v plných barvách vylétají ze středu a táhnou za sebou stopu. */
-export const flyingWindows: SaverFactory = flatSaver((ctx, width, height) => {
+export const flyingWindows: SaverFactory<'windows'> = flatSaver((ctx, width, height, { count }) => {
   const reach = Math.max(width, height) * 0.3;
   const spawn = (z: number): FlyingWindow => ({
     x: between(-1, 1),
@@ -23,7 +23,7 @@ export const flyingWindows: SaverFactory = flatSaver((ctx, width, height) => {
     phase: between(0, TAU),
     color: pick(WINDOW_COLORS),
   });
-  const windows = Array.from({ length: 30 }, () => spawn(between(0.1, 2)));
+  const windows = Array.from({ length: count }, () => spawn(between(0.1, 2)));
 
   const draw = (w: FlyingWindow, z: number, time: number) => {
     const size = (0.075 * reach) / z;
@@ -81,10 +81,10 @@ function drawWindow(ctx: CanvasRenderingContext2D, size: number, phase: number):
   shape(-1.15, 1.15, () => 1.02, 1.2);
 }
 
-export const starfield: SaverFactory = flatSaver((ctx, width, height) => {
+export const starfield: SaverFactory<'starfield'> = flatSaver((ctx, width, height, { count }) => {
   const scale = Math.max(width, height) * 0.5;
   const spawn = (z: number) => ({ x: between(-1, 1), y: between(-1, 1), z });
-  const stars = Array.from({ length: 260 }, () => spawn(between(0.05, 1)));
+  const stars = Array.from({ length: count }, () => spawn(between(0.05, 1)));
   return (dt) => {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, width, height);
@@ -136,11 +136,14 @@ function everyStep(add: (step: number) => void): (dt: number) => void {
   };
 }
 
-/** Dva čtyřúhelníky s ozvěnou, rohy se odrážejí od okrajů. */
-export const mystify: SaverFactory = flatSaver((ctx, width, height) => {
-  const shapes = [0, 160].map((hue) => ({
-    hue,
-    corners: Array.from({ length: 4 }, () => bouncer(width, height, Math.max(width, height) * 0.26)),
+/** O kolik kroků se liší sousední čáry ozvěny. */
+const ECHO = 4;
+
+/** Mnohoúhelníky s ozvěnou, rohy se odrážejí od okrajů. */
+export const mystify: SaverFactory<'mystify'> = flatSaver((ctx, width, height, options) => {
+  const shapes = Array.from({ length: options.count }, (_, i) => ({
+    hue: i * 160,
+    corners: Array.from({ length: options.corners }, () => bouncer(width, height, Math.max(width, height) * 0.26)),
     trail: [] as { points: [number, number][]; hue: number }[],
   }));
   const advance = everyStep((step) => {
@@ -148,7 +151,7 @@ export const mystify: SaverFactory = flatSaver((ctx, width, height) => {
       for (const corner of shape.corners) bounce(corner, step, width, height);
       shape.hue += step * 16;
       shape.trail.push({ points: shape.corners.map((c) => [c.x, c.y]), hue: shape.hue });
-      if (shape.trail.length > 28) shape.trail.shift();
+      if (shape.trail.length > options.lines * ECHO) shape.trail.shift();
     }
   });
   return (dt) => {
@@ -157,65 +160,69 @@ export const mystify: SaverFactory = flatSaver((ctx, width, height) => {
     ctx.fillRect(0, 0, width, height);
     ctx.lineWidth = Math.max(1, width / 1100);
     for (const { trail } of shapes) {
-      for (let i = trail.length - 1; i >= 0; i -= 4) {
+      for (let i = trail.length - 1; i >= 0; i -= ECHO) {
         const { points, hue } = trail[i]!;
         ctx.beginPath();
         for (const [x, y] of points) ctx.lineTo(x, y);
         ctx.closePath();
-        ctx.strokeStyle = `hsl(${hue} 95% 60%)`;
+        ctx.strokeStyle = options.colors === 'single' ? options.color : `hsl(${hue} 95% 60%)`;
         ctx.stroke();
       }
     }
   };
 });
 
-/** Křivky a barvy: uzavřená křivka za sebou nechává duhovou stopu. */
-export const curves: SaverFactory = flatSaver((ctx, width, height) => {
-  const points = Array.from({ length: 6 }, () => bouncer(width, height, Math.max(width, height) * 0.2));
+/** Bez pohasínání se obrazovka zaplní, proto se jednou za čas smaže. */
+const CLEAR_SECONDS = 45;
+
+/** Křivky a barvy: uzavřené křivky za sebou nechávají stopu. */
+export const curves: SaverFactory<'curves'> = flatSaver((ctx, width, height, options) => {
+  const shapes = Array.from({ length: options.count }, () =>
+    Array.from({ length: options.bends }, () => bouncer(width, height, Math.max(width, height) * 0.2)),
+  );
   let hue = between(0, 360);
   let age = 0;
   const middle = (a: Bouncer, b: Bouncer) => [(a.x + b.x) / 2, (a.y + b.y) / 2] as const;
   return everyStep((step) => {
-    for (const p of points) bounce(p, step, width, height);
     hue += step * 40;
     age += step;
-    // Stopa pomalu tmavne, jinak by obrazovka za chvíli zůstala plná.
-    if (age > 0.1) {
+    if (age > (options.fade ? 0.1 : CLEAR_SECONDS)) {
       age = 0;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.045)';
+      ctx.fillStyle = options.fade ? 'rgba(0, 0, 0, 0.045)' : '#000';
       ctx.fillRect(0, 0, width, height);
     }
-    ctx.beginPath();
-    ctx.moveTo(...middle(points.at(-1)!, points[0]!));
-    points.forEach((p, i) => ctx.quadraticCurveTo(p.x, p.y, ...middle(p, points[(i + 1) % points.length]!)));
-    ctx.closePath();
     ctx.lineWidth = Math.max(1.5, width / 500);
-    ctx.strokeStyle = `hsl(${hue} 100% 55%)`;
-    ctx.stroke();
+    shapes.forEach((points, n) => {
+      for (const p of points) bounce(p, step, width, height);
+      ctx.beginPath();
+      ctx.moveTo(...middle(points.at(-1)!, points[0]!));
+      points.forEach((p, i) => ctx.quadraticCurveTo(p.x, p.y, ...middle(p, points[(i + 1) % points.length]!)));
+      ctx.closePath();
+      ctx.strokeStyle = options.colors === 'single' ? options.color : `hsl(${hue + n * 90} 100% 55%)`;
+      ctx.stroke();
+    });
   });
 });
 
-/** Běžící text přes celou šířku, po každém přejezdu v jiné výšce a barvě. */
-export const marquee: SaverFactory = (canvas, { text }) =>
-  flatSaver((ctx, width, height) => {
-    const size = Math.round(height * 0.16);
-    ctx.font = `bold ${size}px Tahoma, 'Trebuchet MS', sans-serif`;
-    ctx.textBaseline = 'middle';
-    const length = ctx.measureText(text).width;
-    let x = width;
-    let y = height / 2;
-    let hue = 55;
-    return (dt) => {
-      x -= dt * width * 0.17;
-      if (x < -length) {
-        x = width;
-        y = between(size, height - size);
-        hue = between(0, 360);
-      }
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = `hsl(${hue} 100% 60%)`;
-      ctx.fillText(text, x, y);
-    };
-  })(canvas);
-
+/** Běžící text přes celou šířku. */
+export const marquee: SaverFactory<'marquee'> = flatSaver((ctx, width, height, options) => {
+  const size = Math.round(height * 0.16);
+  ctx.font = `bold ${size}px '${options.font}', sans-serif`;
+  ctx.textBaseline = 'middle';
+  const length = ctx.measureText(options.text).width;
+  let x = width;
+  let y = height / 2;
+  let hue = 55;
+  return (dt) => {
+    x -= dt * width * 0.17;
+    if (x < -length) {
+      x = width;
+      if (options.position === 'random') y = between(size, height - size);
+      hue = between(0, 360);
+    }
+    ctx.fillStyle = options.background;
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = options.colors === 'single' ? options.color : `hsl(${hue} 100% 60%)`;
+    ctx.fillText(options.text, x, y);
+  };
+});

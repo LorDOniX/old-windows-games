@@ -1,11 +1,11 @@
 import icon from '../assets/savers.svg';
-import { OK_CANCEL, openDialog } from '../ui/dialog';
 import { el } from '../ui/dom';
 import { XpWindow } from '../ui/window';
 import { RANDOM, SAVERS, findSaver } from './catalog';
+import { askOptions } from './dialog';
 import { runSaver } from './fullscreen';
 import { playSaver, type Player } from './player';
-import { loadSettings, saveSettings, type SaverSettings } from './settings';
+import { hasPhotos, loadSettings, saveSettings, storedOptions, type SaverSettings } from './settings';
 
 const MAX_WAIT = 60;
 
@@ -15,6 +15,8 @@ export class SaversApp {
   private player: Player | null = null;
   private running = false;
   private readonly screen = el('div', { className: 'monitor-screen' });
+  private readonly status = el('p', { className: 'savers-status' });
+  private readonly optionsButton = el('button', { type: 'button', className: 'xp-button', textContent: 'Nastavení…' });
   readonly window: XpWindow;
 
   constructor() {
@@ -24,8 +26,8 @@ export class SaversApp {
     select.value = this.settings.id;
     select.addEventListener('change', () => this.change({ id: select.value }));
 
-    const options = el('button', { type: 'button', className: 'xp-button', textContent: 'Nastavení…' });
-    options.addEventListener('click', () => this.askOptions());
+    this.status.setAttribute('role', 'status');
+    this.optionsButton.addEventListener('click', () => this.askOptions());
     const start = el('button', { type: 'button', className: 'xp-button', textContent: 'Spustit' });
     start.addEventListener('click', () => this.start());
 
@@ -52,7 +54,7 @@ export class SaversApp {
           { className: 'savers' },
           el('div', { className: 'monitor' }, this.screen),
           label,
-          el('div', { className: 'savers-row' }, select, options, start),
+          el('div', { className: 'savers-row' }, select, this.optionsButton, start),
           el(
             'div',
             { className: 'savers-row' },
@@ -60,6 +62,7 @@ export class SaversApp {
             wait,
             'min nečinnosti',
           ),
+          this.status,
         ),
       ],
       onVisibility: () => this.preview(),
@@ -88,33 +91,19 @@ export class SaversApp {
   private preview(): void {
     this.player?.stop();
     this.player = null;
+    const info = SAVERS.find((s) => s.id === this.settings.id);
+    this.optionsButton.disabled = !info || Object.keys(info.fields).length === 0;
     if (this.running || !this.window?.visible) return;
-    this.player = playSaver(this.screen, findSaver(this.settings.id), this.settings);
+    const shown = info ?? findSaver(RANDOM, hasPhotos(this.settings));
+    this.player = playSaver(this.screen, shown, storedOptions(this.settings, shown));
   }
 
   private async askOptions(): Promise<void> {
-    const { settings } = this;
-    const known = SAVERS.find((s) => s.id === settings.id);
-    const fields = known ? (known.fields ?? []) : (['text', 'clock', 'map'] as const);
-    const speed = el('input', { type: 'range', min: '0.4', max: '2.2', step: '0.2', value: String(settings.speed) });
-    const text = el('input', { type: 'text', value: settings.text, maxLength: 60, required: true });
-    const clock = el('input', { type: 'checkbox', checked: settings.clock });
-    const map = el('input', { type: 'checkbox', checked: settings.map });
-    const rows = [el('label', {}, el('span', { textContent: 'Rychlost' }), speed)];
-    if (fields.includes('text')) rows.push(el('label', {}, el('span', { textContent: 'Text' }), text));
-    if (fields.includes('clock')) rows.push(el('label', {}, el('span', { textContent: 'Hodiny' }), clock));
-    if (fields.includes('map')) rows.push(el('label', {}, el('span', { textContent: 'Plánek' }), map));
-    const answer = await openDialog(
-      `Nastavení: ${known?.label ?? 'Náhodný'}`,
-      [el('div', { className: 'numbers names' }, ...rows)],
-      OK_CANCEL,
-    );
-    if (answer !== 'ok') return;
-    this.change({
-      speed: speed.valueAsNumber,
-      text: text.value.trim() || settings.text,
-      clock: clock.checked,
-      map: map.checked,
+    const info = SAVERS.find((s) => s.id === this.settings.id);
+    if (!info) return;
+    const options = await askOptions(info, storedOptions(this.settings, info), (message) => {
+      this.status.textContent = message;
     });
+    if (options) this.change({ options: { ...this.settings.options, [info.id]: options } });
   }
 }

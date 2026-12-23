@@ -20,20 +20,11 @@ import {
   Vector3,
   type Texture,
 } from 'three';
-import {
-  brickTexture,
-  ceilingTexture,
-  floorTexture,
-  pictureTexture,
-  ratTexture,
-  smileyTexture,
-  startTexture,
-} from './mazeArt';
 import { MazePlan, STEPS, turned, type Cell } from './mazePlan';
 import { pick, type SaverFactory } from './saver';
 import { Stage } from './stage';
+import { materialTexture, pictureTexture, ratTexture, smileyTexture, startTexture } from './textures';
 
-const SIZE = 12;
 const EYE = 0.5;
 const MOVE_SECONDS = 0.62;
 const TURN_SECONDS = 0.5;
@@ -58,7 +49,8 @@ const same = (a: Cell, b: Cell) => a.x === b.x && a.y === b.y;
 const yawOf = (direction: number) => (-direction * Math.PI) / 2;
 
 /** Bludiště: kamera jde podle levé ruky ke smajlíkovi, potká krysy a kameny, které převrátí svět. */
-export const maze: SaverFactory = (canvas, { map }) => {
+export const maze: SaverFactory<'maze'> = (canvas, options) => {
+  const { size } = options;
   const stage = new Stage(canvas, 62);
   const { scene, camera } = stage;
   camera.rotation.order = 'YXZ';
@@ -68,7 +60,7 @@ export const maze: SaverFactory = (canvas, { map }) => {
   scene.add(lamp);
 
   let world = new Group();
-  let plan = new MazePlan(SIZE);
+  let plan = new MazePlan(size);
   let here: Cell = { x: 0, y: 0 };
   let direction = 0;
   let goal: Cell = { x: 0, y: 0 };
@@ -83,7 +75,7 @@ export const maze: SaverFactory = (canvas, { map }) => {
   let signs: Mesh[] = [];
   let marker: Mesh | null = null;
 
-  const randomCell = (): Cell => ({ x: Math.floor(Math.random() * SIZE), y: Math.floor(Math.random() * SIZE) });
+  const randomCell = (): Cell => ({ x: Math.floor(Math.random() * size), y: Math.floor(Math.random() * size) });
   const farCell = (): Cell => {
     for (;;) {
       const cell = randomCell();
@@ -103,7 +95,7 @@ export const maze: SaverFactory = (canvas, { map }) => {
     if (marker?.parent) stage.remove(marker.parent);
     world = new Group();
     scene.add(world);
-    plan = new MazePlan(SIZE);
+    plan = new MazePlan(size);
     here = randomCell();
     direction = plan.followLeftHand(here, 0);
     goal = farCell();
@@ -112,11 +104,11 @@ export const maze: SaverFactory = (canvas, { map }) => {
     leaving = false;
 
     addWalls();
-    for (const [texture, y] of [[floorTexture(), 0], [ceilingTexture(), 1]] as const) {
-      texture.repeat.set(SIZE, SIZE);
-      const plane = new Mesh(new PlaneGeometry(SIZE, SIZE), new MeshBasicMaterial({ map: texture, side: DoubleSide }));
+    for (const [texture, y] of [[materialTexture(options.floor), 0], [materialTexture(options.ceiling), 1]] as const) {
+      texture.repeat.set(size, size);
+      const plane = new Mesh(new PlaneGeometry(size, size), new MeshBasicMaterial({ map: texture, side: DoubleSide }));
       plane.rotation.x = -Math.PI / 2;
-      plane.position.set(SIZE / 2 - 0.5, y, SIZE / 2 - 0.5);
+      plane.position.set(size / 2 - 0.5, y, size / 2 - 0.5);
       world.add(plane);
     }
 
@@ -127,7 +119,7 @@ export const maze: SaverFactory = (canvas, { map }) => {
     start.position.set(ahead.x, EYE, ahead.y);
     signs = [smiley, start];
 
-    rats = [0, 1, 2, 3].map(() => {
+    rats = Array.from({ length: options.rats }, () => {
       const from = farCell();
       const mesh = flat(ratTexture(), 0.36, 0.18);
       return { mesh, from, direction: plan.followLeftHand(from, 0), progress: 0 };
@@ -137,19 +129,19 @@ export const maze: SaverFactory = (canvas, { map }) => {
       world.add(mesh);
       return { mesh, cell: farCell() };
     });
-    if (map) addMap();
+    if (options.map) addMap();
   };
 
   /** Zdi mezi políčky; severojižní jsou o něco tmavší, aby byly rohy čitelné. */
   const addWalls = () => {
-    const brick = brickTexture();
+    const brick = materialTexture(options.walls);
     const picture = pictureTexture();
     const groups = [
       new MeshBasicMaterial({ map: brick, side: DoubleSide }),
       new MeshBasicMaterial({ map: brick, side: DoubleSide, color: 0xc4c4c4 }),
       new MeshBasicMaterial({ map: picture, side: DoubleSide }),
     ].map((material) => {
-      const mesh = new InstancedMesh(new PlaneGeometry(1, 1), material, SIZE * SIZE * 4);
+      const mesh = new InstancedMesh(new PlaneGeometry(1, 1), material, size * size * 4);
       mesh.count = 0;
       mesh.frustumCulled = false;
       world.add(mesh);
@@ -167,11 +159,11 @@ export const maze: SaverFactory = (canvas, { map }) => {
   };
 
   const forEachWall = (visit: (cell: Cell, side: number) => void) => {
-    for (let y = 0; y < SIZE; y++) {
-      for (let x = 0; x < SIZE; x++) {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
         for (let side = 0; side < 4; side++) {
           // Vnitřní zeď patří dvěma políčkům, stačí ji postavit jednou.
-          const inner = (side === 1 && x < SIZE - 1) || (side === 2 && y < SIZE - 1);
+          const inner = (side === 1 && x < size - 1) || (side === 2 && y < size - 1);
           if (!inner && !plan.isOpen({ x, y }, side)) visit({ x, y }, side);
         }
       }
@@ -195,7 +187,7 @@ export const maze: SaverFactory = (canvas, { map }) => {
     marker = new Mesh(arrow, new MeshBasicMaterial({ color: 0xff4040, side: DoubleSide, ...overlay }));
     const group = new Group();
     group.add(walls, marker);
-    group.scale.setScalar(0.06);
+    group.scale.setScalar(0.72 / size);
     group.position.set(-0.33, 0.33, -1);
     walls.renderOrder = marker.renderOrder = 10;
     camera.add(group);

@@ -56,7 +56,8 @@ export class MinesView {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false });
+    // preserveDrawingBuffer: spořiče si z plátna berou snímek plochy.
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true });
     this.camera.position.z = 5;
     this.panel = this.sprite(this.tiles.get('closed')!, 0);
     this.face = this.sprite(this.faces.get('smile')!, 1);

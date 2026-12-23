@@ -89,7 +89,16 @@ nezávisle na snímkové frekvenci. Rozložení stolu je celé v `src/pinball/ta
 Ikona na ploše otevře výběr s náhledem. Jsou tu všechny systémové spořiče z Windows 95 a 98:
 3D bludiště, květinová krabice, létající objekty, potrubí, 3D text, běžící text, křivky a barvy,
 létající okna, Mystifikace, prázdná obrazovka a průlet vesmírem, plus náhodný výběr.
-Ukončí je pohyb myši, klik nebo klávesa a rozehraná hra se mezitím pozastaví.
+
+K nim patří pět vlastních podle nápadů z tematických spořičů: čočka, která putuje po ploše
+a zkresluje ji, kostky, na které se plocha rozřeže, součástky nad deskou plošných spojů,
+strašidelný dům v noci a prezentace vlastních fotek.
+
+Každý spořič má v Nastavení vlastní volby, u povrchů jde použít i vlastní obrázek.
+Obrázky a fotky se zmenší a uloží jen v prohlížeči (IndexedDB), nikam se neposílají.
+Fotky ve formátu HEIC umí otevřít jen Safari.
+
+Spořič ukončí pohyb myši, klik nebo klávesa a rozehraná hra se mezitím pozastaví.
 
 Spořič se umí spustit i sám po nastavené nečinnosti. Prohlížeč pak nedovolí celou obrazovku,
 takže zakryje jen stránku.
@@ -104,7 +113,8 @@ takže zakryje jen stránku.
 - `src/mines` – Hledání min: `minefield.ts` jsou pravidla, `view.ts` a `sprites.ts` vykreslení
 - `src/pinball` – Hlubina: `table.ts` rozložení stolu, `physics.ts` kulička a pálky, `rules.ts` výpravy
   a skóre, `view.ts` scéna, `models.ts` modely, `art.ts` potisk, `sound.ts` a `music.ts` zvuky a hudba
-- `src/savers` – spořiče: `catalog.ts` seznam, `flat.ts` ploché, ostatní 3D po souborech,
+- `src/savers` – spořiče: `catalog.ts` seznam, `options.ts` volby každého z nich, `flat.ts` ploché,
+  ostatní po souborech, `desktop.ts` snímek plochy, `pictures.ts` vlastní obrázky,
   `fullscreen.ts` spuštění a hlídání nečinnosti, `app.ts` okno s náhledem
 - `src/ui` – společná plocha, okna, nabídky, dialogy a nejlepší časy
 

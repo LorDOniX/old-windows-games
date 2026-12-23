@@ -7,12 +7,16 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   Group,
+  IcosahedronGeometry,
   Mesh,
   MeshPhongMaterial,
+  Quaternion,
   SRGBColorSpace,
   Vector3,
+  type Object3D,
 } from 'three';
-import { TAU, type SaverFactory } from './saver';
+import type { OptionsOf } from './options';
+import { TAU, between, type SaverFactory } from './saver';
 import { Stage } from './stage';
 
 const U = 64;
@@ -22,6 +26,7 @@ const SECONDS_EACH = 16;
 type Surface = (u: number, v: number, time: number, out: Vector3) => void;
 
 interface Shape {
+  style: Exclude<OptionsOf<'objects'>['style'], 'all' | 'explode'>;
   surfaces: Surface[];
   /** Barva podél pásu; bez ní má povrch texturu. */
   hue?: (u: number, v: number, index: number) => number;
@@ -29,9 +34,10 @@ interface Shape {
   closed?: boolean;
 }
 
-/** Tvary, které se střídají: vlajka, stuha, dvě stuhy, vír a vlnící se hladina. */
+/** Tvary, které se střídají, výbuch se počítá zvlášť. */
 const SHAPES: readonly Shape[] = [
   {
+    style: 'flag',
     surfaces: [
       (u, v, t, out) => {
         const wave = 0.42 * u * Math.sin(u * 7 - t * 4) + 0.12 * Math.sin(v * 3 + t * 2) * u;
@@ -40,14 +46,17 @@ const SHAPES: readonly Shape[] = [
     ],
   },
   {
+    style: 'ribbon',
     surfaces: [ribbon(0)],
     hue: (u) => 0.55 + 0.35 * u,
   },
   {
+    style: 'ribbons',
     surfaces: [ribbon(0), ribbon(Math.PI)],
     hue: (u, _v, index) => (index === 0 ? 0.02 + 0.12 * u : 0.33 + 0.2 * u),
   },
   {
+    style: 'twist',
     surfaces: [
       (u, v, t, out) => {
         const angle = (u - 0.5) * TAU * (1.1 + 0.6 * Math.sin(t * 0.8)) + t;
@@ -58,6 +67,7 @@ const SHAPES: readonly Shape[] = [
     hue: (u, v) => u * 0.8 + v * 0.15,
   },
   {
+    style: 'splash',
     surfaces: [
       (u, v, t, out) => {
         const r = v * 2.1;
@@ -79,6 +89,87 @@ function ribbon(phase: number): Surface {
       1.25 * Math.sin(s * 1.7 + 0.6) + width * Math.sin(s * 0.9),
       1.3 * Math.cos(s * 1.2) + width * 0.8,
     );
+  };
+}
+
+/** Těleso na jevišti: `update` ho posune do daného času. */
+interface Actor {
+  object: Object3D;
+  update(time: number): void;
+}
+
+function sheets(shape: Shape, picture: OptionsOf<'objects'>['picture'], cycle: boolean): Actor {
+  const group = new Group();
+  group.add(...shape.surfaces.map((_, i) => sheet(shape, i, picture)));
+  const point = new Vector3();
+  return {
+    object: group,
+    update(time) {
+      shape.surfaces.forEach((surface, s) => {
+        const { geometry } = group.children[s] as Mesh;
+        const positions = geometry.getAttribute('position');
+        for (let i = 0; i <= U; i++) {
+          for (let j = 0; j <= V; j++) {
+            surface(i / U, j / V, time, point);
+            positions.setXYZ(i * (V + 1) + j, point.x, point.y, point.z);
+          }
+        }
+        positions.needsUpdate = true;
+        if (cycle && shape.hue) paintSheet(geometry, shape.hue, s, time * 0.06);
+        geometry.computeVertexNormals();
+        if (shape.closed) joinSeam(geometry);
+      });
+    },
+  };
+}
+
+/** Koule z trojúhelníků, která se rozletí na kusy a zase složí. */
+function explosion(cycle: boolean): Actor {
+  const geometry = new IcosahedronGeometry(1.5, 5);
+  const base = geometry.getAttribute('position').clone();
+  const positions = geometry.getAttribute('position');
+  const pieces = Array.from({ length: base.count / 3 }, (_, i) => {
+    const corners = [0, 1, 2].map((c) => new Vector3().fromBufferAttribute(base, i * 3 + c));
+    const center = corners[0]!.clone().add(corners[1]!).add(corners[2]!).divideScalar(3);
+    return {
+      center,
+      corners: corners.map((c) => c.sub(center)),
+      axis: new Vector3().randomDirection(),
+      spin: between(4, 13),
+      reach: between(0.3, 1.1),
+    };
+  });
+  const colors = new Float32BufferAttribute(new Float32Array(base.count * 3), 3);
+  geometry.setAttribute('color', colors);
+  const color = new Color();
+  const recolor = (shift: number) => {
+    pieces.forEach(({ center }, i) => {
+      color.setHSL(((center.y / 3 + 0.5) * 0.22 + shift) % 1, 0.95, i % 2 ? 0.5 : 0.62);
+      for (let c = 0; c < 3; c++) colors.setXYZ(i * 3 + c, color.r, color.g, color.b);
+    });
+    colors.needsUpdate = true;
+  };
+  recolor(0);
+  const mesh = new Mesh(geometry, new MeshPhongMaterial({ vertexColors: true, side: DoubleSide, shininess: 60 }));
+  mesh.frustumCulled = false;
+  const turn = new Quaternion();
+  const point = new Vector3();
+  return {
+    object: mesh,
+    update(time) {
+      // Chvíli drží pohromadě, pak vyletí a zvolna se vrátí.
+      const away = Math.max(0, Math.sin(time * 1.1 - 0.9)) ** 0.8;
+      pieces.forEach(({ center, corners, axis, spin, reach }, i) => {
+        turn.setFromAxisAngle(axis, away * spin);
+        corners.forEach((corner, c) => {
+          point.copy(corner).applyQuaternion(turn).addScaledVector(center, 1 + away * reach);
+          positions.setXYZ(i * 3 + c, point.x, point.y, point.z);
+        });
+      });
+      positions.needsUpdate = true;
+      if (cycle) recolor(time * 0.06);
+      geometry.computeVertexNormals();
+    },
   };
 }
 
@@ -111,22 +202,15 @@ function flagTexture(): CanvasTexture {
     }
     ctx.fill();
   }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
+  return new CanvasTexture(canvas);
 }
 
-function sheet(shape: Shape, index: number): Mesh {
+function sheet(shape: Shape, index: number, picture: OptionsOf<'objects'>['picture']): Mesh {
   const uv: number[] = [];
-  const colors: number[] = [];
   const faces: number[] = [];
-  const color = new Color();
   for (let i = 0; i <= U; i++) {
     for (let j = 0; j <= V; j++) {
       uv.push(i / U, j / V);
-      if (shape.hue) color.setHSL(shape.hue(i / U, j / V, index) % 1, 0.95, 0.5);
-      else color.set(0xffffff);
-      colors.push(color.r, color.g, color.b);
       if (i === U || j === V) continue;
       const a = i * (V + 1) + j;
       faces.push(a, a + V + 1, a + 1, a + 1, a + V + 1, a + V + 2);
@@ -136,14 +220,28 @@ function sheet(shape: Shape, index: number): Mesh {
   geometry.setIndex(faces);
   geometry.setAttribute('position', new Float32BufferAttribute(new Float32Array((uv.length / 2) * 3), 3));
   geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  const map = shape.hue ? null : flagTexture();
+  geometry.setAttribute('color', new Float32BufferAttribute(new Float32Array((uv.length / 2) * 3).fill(1), 3));
+  if (shape.hue) paintSheet(geometry, shape.hue, index, 0);
+  const map = shape.hue ? null : picture === 'landscape' ? flagTexture() : new CanvasTexture(picture);
+  if (map) map.colorSpace = SRGBColorSpace;
   const mesh = new Mesh(
     geometry,
     new MeshPhongMaterial({ vertexColors: true, side: DoubleSide, shininess: 70, specular: 0x777777, map }),
   );
   mesh.frustumCulled = false;
   return mesh;
+}
+
+function paintSheet(geometry: BufferGeometry, hue: NonNullable<Shape['hue']>, index: number, shift: number): void {
+  const colors = geometry.getAttribute('color');
+  const color = new Color();
+  for (let i = 0; i <= U; i++) {
+    for (let j = 0; j <= V; j++) {
+      color.setHSL((hue(i / U, j / V, index) + shift) % 1, 0.95, 0.5);
+      colors.setXYZ(i * (V + 1) + j, color.r, color.g, color.b);
+    }
+  }
+  colors.needsUpdate = true;
 }
 
 /** Srovná normály na začátku a konci uzavřeného pásu. */
@@ -159,7 +257,7 @@ function joinSeam(geometry: BufferGeometry): void {
   }
 }
 
-export const flyingObjects: SaverFactory = (canvas) => {
+export const flyingObjects: SaverFactory<'objects'> = (canvas, options) => {
   const stage = new Stage(canvas, 42);
   const { scene, camera } = stage;
   camera.position.z = 9.5;
@@ -168,37 +266,29 @@ export const flyingObjects: SaverFactory = (canvas) => {
   lamp.position.set(4, 6, 9);
   scene.add(lamp);
 
+  const all = [
+    ...SHAPES.map((shape) => ({ style: shape.style, create: () => sheets(shape, options.picture, options.cycle) })),
+    { style: 'explode', create: () => explosion(options.cycle) },
+  ];
+  const acts = options.style === 'all' ? all : all.filter(({ style }) => style === options.style);
   let current = -1;
-  let group = new Group();
-  const point = new Vector3();
-  const show = (index: number) => {
-    stage.remove(group);
-    group = new Group();
-    group.add(...SHAPES[index]!.surfaces.map((_, i) => sheet(SHAPES[index]!, i)));
-    scene.add(group);
-    current = index;
-  };
+  let actor: Actor | null = null;
 
   return stage.saver((_dt, time) => {
-    const index = Math.floor(time / SECONDS_EACH) % SHAPES.length;
-    if (index !== current) show(index);
+    const index = Math.floor(time / SECONDS_EACH) % acts.length;
+    if (index !== current || !actor) {
+      if (actor) stage.remove(actor.object);
+      actor = acts[index]!.create();
+      actor.object.scale.setScalar(options.size);
+      scene.add(actor.object);
+      current = index;
+    }
     const phase = time % SECONDS_EACH;
-    stage.setBrightness(Math.min(1, phase, SECONDS_EACH - phase));
-    SHAPES[index]!.surfaces.forEach((surface, s) => {
-      const { geometry } = group.children[s] as Mesh;
-      const positions = geometry.getAttribute('position');
-      for (let i = 0; i <= U; i++) {
-        for (let j = 0; j <= V; j++) {
-          surface(i / U, j / V, time, point);
-          positions.setXYZ(i * (V + 1) + j, point.x, point.y, point.z);
-        }
-      }
-      positions.needsUpdate = true;
-      geometry.computeVertexNormals();
-      if (SHAPES[index]!.closed) joinSeam(geometry);
-    });
-    const roam = Math.max(0, camera.aspect * 3.4 - 2.4);
-    group.position.set(Math.sin(time * 0.43) * roam, Math.sin(time * 0.61) * 0.8, Math.sin(time * 0.3) * 1.2);
-    group.rotation.set(0.35 * Math.sin(time * 0.5), 0.8 * Math.sin(time * 0.37), 0.15 * Math.sin(time * 0.7));
+    // Jediný tvar není mezi čím střídat, zhasínat by byla škoda.
+    stage.setBrightness(acts.length > 1 ? Math.min(1, phase, SECONDS_EACH - phase) : 1);
+    actor.update(time);
+    const roam = Math.max(0, camera.aspect * 3.4 - 2.4 * options.size);
+    actor.object.position.set(Math.sin(time * 0.43) * roam, Math.sin(time * 0.61) * 0.8, Math.sin(time * 0.3) * 1.2);
+    actor.object.rotation.set(0.35 * Math.sin(time * 0.5), 0.8 * Math.sin(time * 0.37), 0.15 * Math.sin(time * 0.7));
   });
 };

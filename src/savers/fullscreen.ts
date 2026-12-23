@@ -3,7 +3,7 @@ import { el } from '../ui/dom';
 import { setCovered } from '../ui/window';
 import { findSaver } from './catalog';
 import { playSaver } from './player';
-import { loadSettings, type SaverSettings } from './settings';
+import { hasPhotos, loadSettings, storedOptions, type SaverSettings } from './settings';
 
 /** Drobné zachvění myši spořič neukončí. */
 const MOVE_TOLERANCE = 12;
@@ -26,7 +26,8 @@ export function runSaver(settings: SaverSettings): Promise<void> {
   document.body.append(dialog);
   dialog.showModal();
   setCovered(true);
-  const player = playSaver(stage, findSaver(settings.id), settings);
+  const info = findSaver(settings.id, hasPhotos(settings));
+  const player = playSaver(stage, info, storedOptions(settings, info));
   const fullscreen = stage.requestFullscreen?.().then(() => true, () => false) ?? Promise.resolve(false);
 
   return new Promise((resolve) => {

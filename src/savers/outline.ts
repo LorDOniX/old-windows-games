@@ -20,8 +20,8 @@ const SEGMENTS: readonly (readonly [number, number][])[] = [
  * Převede text na tvary pro vytažení do prostoru. Obrys se obkreslí z plátna,
  * takže fungují všechna písma i znaky včetně češtiny. Výška písma je zhruba 1.
  */
-export function textShapes(text: string): Shape[] {
-  const loops = trace(text).map((loop) => simplify(loop));
+export function textShapes(text: string, font: string): Shape[] {
+  const loops = trace(text, font).map((loop) => simplify(loop));
   const outer = loops.filter((loop) => area(loop) > 0).map((points) => ({ points, shape: new Shape(points) }));
   for (const hole of loops.filter((loop) => area(loop) < 0)) {
     // Dírka patří nejmenšímu tvaru, který ji obsahuje.
@@ -33,9 +33,9 @@ export function textShapes(text: string): Shape[] {
   return outer.map(({ shape }) => shape);
 }
 
-function trace(text: string): Vector2[][] {
+function trace(text: string, family: string): Vector2[][] {
   const canvas = document.createElement('canvas');
-  const font = `bold ${SIZE}px 'Trebuchet MS', Tahoma, sans-serif`;
+  const font = `bold ${SIZE}px '${family}', sans-serif`;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.font = font;
   const width = Math.ceil(ctx.measureText(text).width) + 12;
