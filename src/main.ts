@@ -5,6 +5,8 @@ import minesIcon from './assets/mines.svg';
 import pinballIcon from './assets/pinball.svg';
 import solitaireIcon from './assets/solitaire.svg';
 import saversIcon from './assets/savers.svg';
+import spiderIcon from './assets/spider.svg';
+import tripeaksIcon from './assets/tripeaks.svg';
 import { watchIdle } from './savers/fullscreen';
 import { setupDesktop } from './ui/desktop';
 
@@ -27,6 +29,18 @@ await setupDesktop([
     label: 'FreeCell',
     icon: freecellIcon,
     start: async () => expose('freecell', await (await import('./freecell/app')).FreeCellApp.create()),
+  },
+  {
+    id: 'spider',
+    label: 'Spider',
+    icon: spiderIcon,
+    start: async () => expose('spider', await (await import('./spider/app')).SpiderApp.create()),
+  },
+  {
+    id: 'tripeaks',
+    label: 'TriPeaks',
+    icon: tripeaksIcon,
+    start: async () => expose('tripeaks', await (await import('./tripeaks/app')).TriPeaksApp.create()),
   },
   {
     id: 'hearts',
