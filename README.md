@@ -1,4 +1,4 @@
-# Solitaire, FreeCell, Srdce, Hledání min, pinball Hlubina a spořiče
+# Solitaire, FreeCell, Spider, TriPeaks, Srdce, Taipei, Hledání min, pinball Hlubina a spořiče
 
 Hry a spořiče obrazovky na jedné ploše ve stylu Windows XP. Vite, TypeScript a Three.js.
 
@@ -46,11 +46,36 @@ Hry mají čísla 1 až 1 000 000 a rozdávají se stejně jako ve Windows, tak�
 je i tady neřešitelná. Nepotřebné karty odlétají na cílová místa samy. Statistika a nejlepší
 časy se ukládají do `localStorage`.
 
+## Spider
+
+| Akce | Jak |
+| --- | --- |
+| Přesunout karty | tažení, nebo dvojklik na nejlepší místo |
+| Rozdat další karty | D nebo klik na balíčky |
+| Poradit tah | M nebo klik na skóre |
+| Nová hra / obtížnost / statistika / zpět | F2 / F3 / F4 / Ctrl+Z |
+
+Hraje se s jednou, dvěma nebo čtyřmi barvami. Začíná se s 500 body, každý tah i jeho vrácení stojí
+bod a hotová řada přidá 100. Rozehranou hru jde uložit a později otevřít.
+
+## TriPeaks
+
+Klikem se odebírají karty o jedna vyšší nebo nižší, než je odkrytá. Každá další karta v sérii
+má o bod vyšší cenu, líznutí stojí 5 bodů a sérii ukončí. Mezerník lízne, M poradí,
+F2 je nová hra, F4 statistika a Ctrl+Z zpět. Skóre se sčítá ze všech her.
+
 ## Srdce
 
 Proti třem počítačovým hráčům, kteří vidí jen vlastní karty a to, co už bylo zahráno.
 Klikem se vybírají karty k předání i karta do štychu. F2 je nová hra, F9 skóre. Hraje se
 do 100 bodů a kdo sebere všech 26, připíše je ostatním.
+
+## Taipei
+
+Mahjong solitaire: klikem na dva stejné volné kameny dvojice zmizí. Volný je kámen, na kterém nic
+neleží a jde vysunout doleva nebo doprava. Rozložení je pět a každé rozdání má řešení. M ukáže
+volnou dvojici, Ctrl+Z vrací tahy, F2 je nová hra. Když tahy dojdou, jde zbylé kameny zamíchat,
+taková hra se ale nepočítá do nejlepších časů.
 
 ## Hledání min
 
@@ -109,17 +134,21 @@ takže zakryje jen stránku.
   myš (`pointer.ts`) a závěrečný efekt (`cascade.ts`)
 - `src/solitaire` – Solitaire: `klondike.ts` pravidla, `scoring.ts` bodování, `board.ts` rozložení
 - `src/freecell` – FreeCell: `freecell.ts` pravidla a rozdávání podle čísla, `board.ts` rozložení
+- `src/spider` – Spider: `spider.ts` pravidla, rady a bodování, `board.ts` rozložení
+- `src/tripeaks` – TriPeaks: `tripeaks.ts` pravidla a skóre, `board.ts` rozložení
 - `src/hearts` – Srdce: `hearts.ts` pravidla, `bot.ts` počítačoví hráči, `board.ts` rozložení
+- `src/taipei` – Taipei: `taipei.ts` pravidla a řešitelné rozdání, `layouts.ts` rozložení, `tileArt.ts`
+  kresby na kamenech, `view.ts` scéna
 - `src/mines` – Hledání min: `minefield.ts` jsou pravidla, `view.ts` a `sprites.ts` vykreslení
 - `src/pinball` – Hlubina: `table.ts` rozložení stolu, `physics.ts` kulička a pálky, `rules.ts` výpravy
   a skóre, `view.ts` scéna, `models.ts` modely, `art.ts` potisk, `sound.ts` a `music.ts` zvuky a hudba
 - `src/savers` – spořiče: `catalog.ts` seznam, `options.ts` volby každého z nich, `flat.ts` ploché,
   ostatní po souborech, `desktop.ts` snímek plochy, `pictures.ts` vlastní obrázky,
   `fullscreen.ts` spuštění a hlídání nečinnosti, `app.ts` okno s náhledem
-- `src/ui` – společná plocha, okna, nabídky, dialogy a nejlepší časy
+- `src/ui` – společná plocha, okna, nabídky, dialogy, statistiky, nejlepší časy a ohňostroj
 
 ## Grafika
 
 Figury, znaky a číslice vycházejí ze sady [Adriana Kennarda](https://www.me.uk/cards/)
 (CC0), převzaté z balíčku [@letele/playing-cards](https://github.com/letele/playing-cards).
-Ruby karet, miny, pinball, spořiče, ikony a pozadí jsou vlastní, žádná grafika nepochází z Windows.
+Ruby karet, kameny Taipei, miny, pinball, spořiče, ikony a pozadí jsou vlastní, žádná grafika nepochází z Windows.

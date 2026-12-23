@@ -71,6 +71,36 @@ button {
   outline: 1px dotted #fff;
 }
 
+/* Na nižších obrazovkách se sloupec ikon zhustí, aby se nezalomil pod okna her. */
+@media (max-height: 860px) {
+  .desktop-icons {
+    gap: 2px;
+  }
+
+  .desktop-icon {
+    padding-block: 3px;
+    gap: 2px;
+  }
+}
+
+@media (max-height: 690px) {
+  .desktop-icons {
+    top: 8px;
+    height: calc(100% - 16px);
+    gap: 0;
+  }
+
+  .desktop-icon {
+    padding-block: 2px;
+    gap: 0;
+  }
+
+  .desktop-icon img {
+    width: 30px;
+    height: 30px;
+  }
+}
+
 /* Okno */
 
 .window {
@@ -329,6 +359,20 @@ button {
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+.felt-holder.taipei {
+  background: #0f5c49;
+}
+
+.dialog-body .fortune {
+  max-width: 300px;
+  margin: 4px 0 14px;
+  padding: 14px 18px;
+  font: italic 17px Georgia, serif;
+  text-align: center;
+  background: #fffdf2;
+  border: 1px solid #d8c78e;
 }
 
 .fireworks {
