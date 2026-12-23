@@ -1,52 +1,84 @@
-import { between, flatSaver, pick, type SaverFactory } from './saver';
+import { TAU, between, flatSaver, pick, type SaverFactory } from './saver';
 
 export const blank: SaverFactory = flatSaver(() => () => {});
 
 const WINDOW_COLORS = ['#ff4b3e', '#5ad24b', '#3f8cff', '#ffd23e', '#ff7de0', '#4be3e3', '#ffffff'];
 
-/** Létající okna: barevná okénka vylétají ze středu a zvětšují se. */
+interface FlyingWindow {
+  x: number;
+  y: number;
+  z: number;
+  /** Posun vlnění, aby se okna nevlnila naráz. */
+  phase: number;
+  color: string;
+}
+
+/** Létající okna: vlající okna v plných barvách vylétají ze středu a táhnou za sebou stopu. */
 export const flyingWindows: SaverFactory = flatSaver((ctx, width, height) => {
-  const scale = Math.max(width, height);
-  const spawn = (z: number) => ({
+  const reach = Math.max(width, height) * 0.3;
+  const spawn = (z: number): FlyingWindow => ({
     x: between(-1, 1),
     y: between(-1, 1),
     z,
-    tilt: between(-0.25, 0.25),
+    phase: between(0, TAU),
     color: pick(WINDOW_COLORS),
   });
-  const windows = Array.from({ length: 34 }, () => spawn(between(0.1, 2)));
-  return (dt) => {
+  const windows = Array.from({ length: 30 }, () => spawn(between(0.1, 2)));
+
+  const draw = (w: FlyingWindow, z: number, time: number) => {
+    const size = (0.075 * reach) / z;
+    ctx.save();
+    ctx.translate(width / 2 + (w.x / z) * reach, height / 2 + (w.y / z) * reach);
+    ctx.fillStyle = w.color;
+    // Z dálky je okno jen barevný bod.
+    if (size < 3) ctx.fillRect(-size, -size, size * 2, size * 2);
+    else drawWindow(ctx, size, time * 5 + w.phase);
+    ctx.restore();
+  };
+
+  return (dt, time) => {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, width, height);
     windows.sort((a, b) => b.z - a.z);
     windows.forEach((w, i) => {
       w.z -= dt * 0.42;
-      const x = width / 2 + (w.x / w.z) * scale * 0.3;
-      const y = height / 2 + (w.y / w.z) * scale * 0.3;
-      const size = (0.016 * scale) / w.z;
-      if (w.z < 0.06 || Math.abs(x - width / 2) > width / 2 + size * 2 || Math.abs(y - height / 2) > height / 2 + size * 2) {
+      const margin = 0.2 * reach;
+      const outside =
+        (Math.abs(w.x) * reach - margin) / w.z > width / 2 || (Math.abs(w.y) * reach - margin) / w.z > height / 2;
+      if (w.z < 0.06 || outside) {
         windows[i] = spawn(2);
         return;
       }
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(w.tilt);
-      ctx.fillStyle = w.color;
-      if (size < 3) ctx.fillRect(-size, -size, size * 2, size * 2);
-      else drawWindow(ctx, size);
-      ctx.restore();
+      for (const [behind, light] of TRAIL) {
+        ctx.globalAlpha = light;
+        draw(w, w.z * behind, time - (behind - 1));
+      }
+      ctx.globalAlpha = 1;
+      draw(w, w.z, time);
     });
   };
 });
 
-/** Okno s křížem uprostřed a parapetem. */
-function drawWindow(ctx: CanvasRenderingContext2D, size: number): void {
-  const pane = size * 0.84;
-  const gap = size * 0.12;
-  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-    ctx.fillRect(sx > 0 ? gap : -gap - pane, sy > 0 ? gap : -gap - pane, pane, pane);
+/** Stopa: o kolik dál od diváka zůstává a jak je tmavá. */
+const TRAIL = [[1.42, 0.1], [1.27, 0.18], [1.13, 0.3]] as const;
+
+/** Okno s obloukem nahoře a parapetem, které vlaje jako látka ve větru. */
+function drawWindow(ctx: CanvasRenderingContext2D, size: number, phase: number): void {
+  const wave = (x: number) => 0.13 * Math.sin(x * 2.3 - phase);
+  const shape = (left: number, right: number, top: (x: number) => number, bottom: number) => {
+    const steps = 8;
+    const at = (i: number) => left + ((right - left) * i) / steps;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) ctx.lineTo(at(i) * size, (top(at(i)) + wave(at(i))) * size);
+    for (let i = steps; i >= 0; i--) ctx.lineTo(at(i) * size, (bottom + wave(at(i))) * size);
+    ctx.fill();
+  };
+  const arch = (x: number) => -0.75 - 0.5 * Math.sqrt(1 - x * x);
+  for (const [left, right] of [[-0.95, -0.07], [0.07, 0.95]] as const) {
+    shape(left, right, arch, -0.09);
+    shape(left, right, () => 0.09, 0.9);
   }
-  ctx.fillRect(-size * 1.2, size * 1.12, size * 2.4, size * 0.2);
+  shape(-1.15, 1.15, () => 1.02, 1.2);
 }
 
 export const starfield: SaverFactory = flatSaver((ctx, width, height) => {
