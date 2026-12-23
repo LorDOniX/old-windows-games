@@ -58,7 +58,7 @@ class CardView {
   }
 }
 
-/** Zelené plátno s 52 kartami. Která karta kam patří, určuje každá hra sama v `layout`. */
+/** Zelené plátno s kartami. Která karta kam patří, určuje každá hra sama v `layout`. */
 export abstract class CardTable {
   readonly renderer: WebGLRenderer;
   readonly camera = new OrthographicCamera(0, 1, 0, -1, 0.1, 10_000);
@@ -86,6 +86,8 @@ export abstract class CardTable {
     readonly textures: CardTextures,
     /** Nejmenší plocha, na kterou se hra musí vejít; podle ní se počítá měřítko. */
     private readonly minimum: { width: number; height: number },
+    /** Líce karet na stole; hra se dvěma balíčky jich má 104. */
+    faces: readonly CardId[] = textures.faces.map((_, card) => card),
   ) {
     this.width = minimum.width;
     this.height = minimum.height;
@@ -95,7 +97,7 @@ export abstract class CardTable {
     this.renderer.autoClear = false;
     this.camera.position.z = 5000;
     const backMaterial = flatMaterial(textures.back);
-    this.cards = textures.faces.map((face) => new CardView(flatMaterial(face), backMaterial));
+    this.cards = faces.map((face) => new CardView(flatMaterial(textures.faces[face]!), backMaterial));
     this.scene.add(...this.cards.map((c) => c.group));
   }
 
@@ -162,6 +164,12 @@ export abstract class CardTable {
         view.angle = angle;
       }
     });
+    this.dirty = true;
+  }
+
+  /** Vymění líce, když se hraje s jiným balíčkem. */
+  protected setFaces(faces: readonly CardId[]): void {
+    this.cards.forEach((view, i) => (view.face.map = this.textures.faces[faces[i]!]!));
     this.dirty = true;
   }
 

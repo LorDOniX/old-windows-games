@@ -1,5 +1,5 @@
 import { formatTime } from '../ui/bestTimes';
-import { OK_CANCEL, openDialog } from '../ui/dialog';
+import { OK_CANCEL, askYesNo, openDialog } from '../ui/dialog';
 import { el } from '../ui/dom';
 import { MAX_GAME } from './freecell';
 
@@ -19,14 +19,7 @@ export async function askGameNumber(current: number): Promise<number | null> {
   return Math.min(MAX_GAME, Math.max(1, Math.round(input.valueAsNumber)));
 }
 
-export async function askGiveUp(): Promise<boolean> {
-  const answer = await openDialog(
-    'FreeCell',
-    [paragraph('Chceš tuhle hru vzdát? Započítá se jako prohra.')],
-    [{ label: 'Ano', value: 'yes' }, { label: 'Ne', value: '' }],
-  );
-  return answer === 'yes';
-}
+export const askGiveUp = () => askYesNo('FreeCell', 'Chceš tuhle hru vzdát? Započítá se jako prohra.');
 
 export async function askAfterWin(seconds: number, place: number | null): Promise<boolean> {
   const body: Node[] = [el('p', { className: 'big', textContent: `Čas ${formatTime(seconds)}` })];

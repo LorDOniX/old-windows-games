@@ -15,7 +15,7 @@ import { XpWindow } from '../ui/window';
 import { Board, DEFAULT_FELT_H, DEFAULT_FELT_W } from './board';
 import { askAfterLoss, askAfterWin, askGameNumber, askGiveUp, showHelp } from './dialogs';
 import { FreeCell, MAX_GAME, dealGame, type FreeCellState, type PileRef } from './freecell';
-import { bestTimes, recordResult, showStats } from './stats';
+import { bestTimes, stats } from './stats';
 
 type Phase = 'playing' | 'celebrating' | 'stuck' | 'over';
 
@@ -171,7 +171,7 @@ export class FreeCellApp {
       this.undo();
       return;
     }
-    recordResult(false);
+    stats.record('freecell.stats', false);
     if (next === 'again') this.deal(this.number);
     else this.deal();
   }
@@ -182,7 +182,7 @@ export class FreeCellApp {
     this.updateClock();
     const { seconds } = this.clock;
     const place = bestTimes.record('all', seconds);
-    recordResult(true);
+    stats.record('freecell.stats', true);
     this.cascade.start(this.game.state.home, async () => {
       this.phase = 'over';
       const finished = this.game;
@@ -213,7 +213,7 @@ export class FreeCellApp {
     if (number === null) return;
     if (this.started && this.phase === 'playing' && !this.game.isWon) {
       if (!(await askGiveUp())) return;
-      recordResult(false);
+      stats.record('freecell.stats', false);
     }
     this.deal(number);
   }
@@ -244,7 +244,7 @@ export class FreeCellApp {
           'separator',
           { label: 'Zpět', shortcut: 'Ctrl+Z', enabled: () => this.canUndo, run: () => this.undo() },
           'separator',
-          { label: 'Statistika…', shortcut: 'F4', run: calm(showStats) },
+          { label: 'Statistika…', shortcut: 'F4', run: calm(() => stats.showDialog()) },
           { label: 'Nejlepší časy…', run: calm(() => bestTimes.showDialog()) },
           'separator',
           { label: 'Konec', run: () => this.window.hide() },
@@ -263,7 +263,7 @@ export class FreeCellApp {
         this.cascade.stop();
         return;
       } else if (e.key === 'F3') void this.replace(() => askGameNumber(this.number));
-      else if (e.key === 'F4' && !e.altKey) void showStats();
+      else if (e.key === 'F4' && !e.altKey) void stats.showDialog();
       else if (e.key === 'F1') void showHelp();
       else if (e.key === 'Escape') this.select(null);
       else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') this.undo();

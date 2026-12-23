@@ -331,6 +331,31 @@ button {
   -webkit-touch-callout: none;
 }
 
+.fireworks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.spider-score {
+  position: absolute;
+  bottom: calc(22 * var(--unit));
+  left: 50%;
+  min-width: calc(170 * var(--unit));
+  padding: calc(9 * var(--unit)) calc(14 * var(--unit));
+  color: #fff;
+  font-size: calc(13 * var(--unit));
+  line-height: 1.5;
+  white-space: pre;
+  background: #006a00;
+  border: 1px solid;
+  border-color: #40b040 #003000 #003000 #40b040;
+  translate: -50%;
+  cursor: pointer;
+}
+
 .fc-king {
   position: absolute;
   top: calc(30 * var(--unit));

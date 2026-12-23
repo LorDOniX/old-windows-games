@@ -30,6 +30,15 @@ export function openDialog(
   });
 }
 
+export async function askYesNo(title: string, text: string): Promise<boolean> {
+  const answer = await openDialog(
+    title,
+    [el('p', { textContent: text })],
+    [{ label: 'Ano', value: 'yes' }, { label: 'Ne', value: '' }],
+  );
+  return answer === 'yes';
+}
+
 export const OK_CANCEL = [
   { label: 'OK', value: 'ok' },
   { label: 'Storno', value: '' },
